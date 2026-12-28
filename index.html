@@ -5,6 +5,24 @@
 #pairbox{overflow:auto}#pairform button{min-height:44px}
 @media(max-width:760px) and (orientation:portrait){
 body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10px 0}header strong{font-size:22px}header button{font-size:15px;padding:12px}main{height:235px;padding:18px;border-radius:18px}#time{font-size:54px}small{font-size:16px}svg{width:72%}section{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}article{padding:16px;border-radius:15px}article:first-child{grid-column:1/-1}b{font-size:23px;margin:8px 0}span,footer{font-size:14px}footer{padding:14px}#pairform{padding:20px!important}#pairform strong{font-size:22px}}
+
+#lights{margin-top:1vw;padding:1.2vw 1.5vw 1.5vw;border-radius:1.6vw;color:#f4f8ff;background:radial-gradient(ellipse at 70% 0,#1d385d,transparent 68%),linear-gradient(115deg,#122037,#0d172a)}
+.ltop{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8vw}
+.ltop h2{font-size:1.65vw;letter-spacing:-.03em;margin:0}
+#lightCount{color:#bbcee4;font-size:1.25vw}
+#rooms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8vw}
+.room{position:relative;overflow:hidden;display:flex;align-items:center;gap:.85vw;padding:1vw;min-height:6.7vw;border-radius:1.15vw;background:linear-gradient(120deg,#223652,#192942);border:1px solid #ffffff0d;color:#dce9f9}
+.room svg{position:static;flex:none;width:2.15vw;height:2.8vw;color:#859bb7}
+.room h3{font-size:1.29vw;line-height:1.15;margin:0;letter-spacing:-.02em}
+.room p{font-size:1.15vw;margin:.48vw 0 0;color:#afc3dc}
+.room.on{background:radial-gradient(circle at 13% 50%,#ffcc4c50,transparent 60%),linear-gradient(115deg,#4b4230,#24334a);border-color:#f3cd746e;color:#fffdf4}
+.room.on svg{color:#ffdf73;filter:drop-shadow(0 0 7px #ffd24a)}
+.room.on p{color:#ffeaa1}
+.room.on:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffdc70}
+.room.wait{border:1px dashed #60738d;color:#d3dfed;background:#1b2c4566}
+section{margin:1vw 0}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
+@media(max-width:760px) and (orientation:portrait){
+main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child{grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><a href="./devices.html" style="color:inherit;font-weight:600">Manage devices</a><button id="start">Start display test</button></header>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
@@ -18,7 +36,9 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 <path fill="#ffdb87" d="M260 168h31v42h-31zm96 0h31v42h-31zm-45 20h25v28h-25z"/><circle cx="325" cy="125" r="15" fill="#ffdb87" stroke="#264353" stroke-width="5"/>
 <path fill="#173f42" d="M0 290Q284 226 700 250V290"/></svg>
 <div id="hello"></div><div id="time"></div><div id="date"></div></main>
-<section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
+<aside id="lights" aria-label="Lights">
+<div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
+<div id="rooms"></div></aside><section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -32,7 +52,7 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 </form></div>
 <script>
 const el=id=>document.getElementById(id)
-document.querySelector('section').innerHTML=['⚡ Sense','🚘 Tesla','💧 Rheem','💡 Lights','🌀 Fans'].map(n=>'<article>'+n+'<b>—</b><span>Not connected</span></article>').join('')
+document.querySelector('section').innerHTML=['⚡ Sense','🚘 Tesla','💧 Rheem','🌀 Fans'].map(n=>'<article>'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let began=0,last=Date.now(),missing=0,lock,active=false
 function tick(){
  const d=new Date(),h=d.getHours(),s=Math.floor((d-began)/1000)
@@ -100,16 +120,35 @@ el('pairform').onsubmit=async e=>{
  }catch(err){el('note').textContent='Connection failed. Please retry.'}
  finally{el('submitpair').disabled=false}
 }
+function drawLights(values=[]){
+ const lamps=Array.from({length:5},(_,i)=>values[i]||{})
+ const known=lamps.filter(l=>typeof l.on==='boolean').length
+ const on=lamps.filter(l=>l.on===true).length
+ el('lightCount').textContent=known===0?'Waiting for Smart Life':on+' on'+(known<5?' · '+(5-known)+' unknown':' · 5 total')
+ const rooms=el('rooms');rooms.textContent=''
+ lamps.forEach((lamp,i)=>{
+ const tile=document.createElement('div')
+ const state=lamp.on===true?'on':lamp.on===false?'off':'wait'
+ tile.className='room '+state
+ tile.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11 29C11 23 5 23 5 14a11 11 0 1 1 22 0c0 9-6 9-6 15Z"/><path d="M11 33h10m-8 4h6"/></svg><div><h3></h3><p></p></div>'
+ tile.querySelector('h3').textContent=lamp.name||'Light '+(i+1)
+ tile.querySelector('p').textContent=state==='on'?'On':state==='off'?'Off':'Unknown'
+ rooms.appendChild(tile)
+ })
+}
+drawLights()
 async function sense(){
  const token=key, card=document.querySelector('article')
- let label=token?'Retrying connection':'Connect Sense', watts='—'
+ let lights=[];let label=token?'Retrying connection':'Connect Sense', watts='—'
  if(token)try{
  const response=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/sense',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined})
  if(response.ok){const data=await response.json()
+ if(Array.isArray(data.lights))lights=data.lights
  if(Number.isFinite(data.watts)){watts=data.watts.toLocaleString()+' W';label='Live usage'}}
  else label=response.status===401?'Pair again':'Sense unavailable'
  }catch(e){}
  if(token!==key)return
+ drawLights(lights)
  card.querySelector('b').textContent=watts
  card.querySelector('span').textContent=label
  el('net').textContent=watts==='—'?label:'● Sense connected'
