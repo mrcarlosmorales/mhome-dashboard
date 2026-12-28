@@ -519,13 +519,18 @@ def mocreo_ready():
 def sensor_state(row):
     attributes, values = row.get("attributes") or {}, row.get("properties") or {}
     celsius, humidity, battery = (number(values.get(k)) for k in ("temperature","humidity","battery_percentage"))
+    # LS1 sensors report hundredths of a degree here, although Mocreo's guide shows whole degrees.
+    if row.get("model")=="LS1" and celsius is not None: celsius/=100
     # Mocreo always reports Celsius. Leave out impossible values instead of guessing their scale.
     if celsius is not None and not -100<=celsius<=150: celsius=None
     if humidity is not None and not 0<=humidity<=100: humidity=None
+    seen=number(attributes.get("lastOnline"))
+    if seen and seen>1e11: seen/=1000
     label=(attributes.get("labels") or {}).get("displayName")
     return {"name":str(label or row.get("name") or "Sensor").strip()[:40],
             "temp":None if celsius is None else round(celsius*9/5+32,1),
             "humidity":None if humidity is None else round(humidity),
+            "age":max(0,round((time.time()-seen)/60)) if seen else None,
             "battery":battery,"online":attributes.get("online") is not False}
 
 def read_mocreo():

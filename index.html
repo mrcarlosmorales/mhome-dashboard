@@ -217,12 +217,12 @@ function drawTemps(r){
  for(const s of rows){
  const tile=document.createElement('div')
  tile.className='temp';tile.innerHTML='<h3></h3><b></b><span></span>'
- const shown=s.online&&Number.isFinite(s.temp), low=Number.isFinite(s.battery)&&s.battery<=20
+ const shown=s.online&&Number.isFinite(s.temp), low=Number.isFinite(s.battery)&&s.battery<=20, old=shown&&s.age>60
  tile.querySelector('h3').textContent=(s.note?'':'🌡 ')+s.name
  tile.querySelector('b').textContent=shown?s.temp.toFixed(1)+'°F':'—'
  const note=tile.querySelector('span')
- note.textContent=s.note||[s.online?shown?'':'No reading':'Offline',shown&&Number.isFinite(s.humidity)?s.humidity+'% humidity':'',low?'Battery '+Math.round(s.battery)+'%':''].filter(Boolean).join(' · ')||'Current reading'
- note.classList.toggle('warn',!s.note&&(!shown||low))
+ note.textContent=s.note||[s.online?shown?'':'No reading':'Offline',old?'Reading is '+(s.age<120?s.age+' min':Math.floor(s.age/60)+' hours')+' old':'',shown&&Number.isFinite(s.humidity)?s.humidity+'% humidity':'',low?'Battery '+Math.round(s.battery)+'%':''].filter(Boolean).join(' · ')||'Current reading'
+ note.classList.toggle('warn',!s.note&&(!shown||low||old))
  box.appendChild(tile)
  }
 }
