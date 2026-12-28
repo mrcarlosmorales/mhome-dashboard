@@ -100,7 +100,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/code","/pair","/devices","/revoke"):
+    if path not in ("/sense","/events","/code","/pair","/devices","/revoke"):
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -109,7 +109,7 @@ def handle(env,start):
     header = env.get("HTTP_AUTHORIZATION","").encode()
     token = header[7:] if header.startswith(b"Bearer ") else b""
     admin = hmac.compare_digest(token,key.encode())
-    if path != "/sense":
+    if path not in ("/sense","/events"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin: return reply("401 Unauthorized")
         arg=env["wsgi.input"].read(min(128,int(env.get("CONTENT_LENGTH") or 0))).decode()
@@ -142,6 +142,9 @@ def handle(env,start):
     if env["REQUEST_METHOD"]!="GET": return reply("405 Method Not Allowed")
     if not admin and not permitted(key,token,env.get("HTTP_USER_AGENT","")):
         return reply("401 Unauthorized")
+    start_channel()
+    if path=="/events":
+        return stream(start,token,key,env.get("HTTP_USER_AGENT",""))
     watts = current()
     return reply("200 OK", {"watts":watts,"lights":light_data()})
 
@@ -180,7 +183,7 @@ def light_data():
         now=time.monotonic()
         if now<lamp_next: return lamp_cache
         lamp_cache=[]
-        lamp_next=now+135
+        lamp_next=now+(600 if connected.is_set() else 150)
         try:
             cfg=json.loads(os.environ["TUYA_LIGHTS"])
             lights=cfg["lights"]
@@ -207,3 +210,100 @@ def light_data():
             token_until=0
             lamp_next=now+310
         return lamp_cache
+
+# Encrypted events are invalidation signals only. Read state through signed GETs.
+from websocket import WebSocketApp
+from collections import deque
+changed=threading.Condition()
+generation=0
+dirty=threading.Event()
+started=threading.Event()
+connected=threading.Event()
+event_reads=deque()
+listeners=threading.BoundedSemaphore(12)
+
+def announce():
+    global generation
+    with changed:
+        generation+=1
+        changed.notify_all()
+
+def watch_lights():
+    cfg=json.loads(os.environ['TUYA_LIGHTS'])
+    client=cfg['client']
+    def md5(s):
+        return hashlib.md5(s.encode()).hexdigest()
+    password=md5(client+md5(cfg['secret']))[8:24]
+    url=('wss://mqe.tuyaus.com:8285/ws/v2/consumer/persistent/'+client+
+         '/out/event/'+client+'-sub?ackTimeoutMillis=3000&subscriptionType=Failover')
+    def opened(ws):
+        connected.set()
+        print('Light channel connected',flush=True)
+    def message(ws,raw):
+        packet=json.loads(raw)
+        if 'messageId' in packet:
+            if packet.get('payload'): dirty.set()
+            ws.send(json.dumps(dict(messageId=packet['messageId'])))
+    def failed(ws,e):
+        print('Light channel issue',type(e).__name__,getattr(e,'status_code',None),flush=True)
+    while True:
+        try:
+            ws=WebSocketApp(url,header={'username':client,'password':password},
+                            on_open=opened,on_message=message,on_error=failed)
+            ws.run_forever(ping_interval=30,ping_timeout=10,sslopt={'ca_certs':certifi.where()})
+        except Exception as e:
+            print('Light channel retry',type(e).__name__,flush=True)
+        connected.clear()
+        time.sleep(30)
+
+def refresh_events():
+    global lamp_next
+    while True:
+        dirty.wait()
+        now=time.monotonic()
+        while event_reads and now-event_reads[0]>3600: event_reads.popleft()
+        # At most 20 extra batch calls an hour. Coalesce simultaneous updates.
+        if len(event_reads)>=20:
+            time.sleep(max(1,3601-(now-event_reads[0])))
+            continue
+        time.sleep(0.45)
+        dirty.clear()
+        with lamp_lock:
+            if not lamp_cache or not any(r["on"] is not None for r in lamp_cache): continue
+            lamp_next=0
+        event_reads.append(time.monotonic())
+        light_data()
+        announce()
+        print('Light notification refreshed',flush=True)
+        time.sleep(1)
+
+def start_channel():
+    with changed:
+        if started.is_set() or not os.getenv("TUYA_LIGHTS"): return
+        started.set()
+        for fn in (watch_lights,refresh_events):
+            threading.Thread(target=fn,daemon=True).start()
+
+def stream(start,token,key,ua):
+    if not listeners.acquire(False):
+        start('503 Service Unavailable',[])
+        return [b'']
+    start('200 OK',[('Content-Type','text/event-stream'),('Cache-Control','no-cache, no-transform'),
+                    ('X-Accel-Buffering','no'),('Access-Control-Allow-Origin','https://mrcarlosmorales.github.io')])
+    def events():
+        try:
+            until=time.monotonic()+170
+            ver=generation
+            yield b': ready\n\n'
+            while time.monotonic()<until:
+                with changed:
+                    changed.wait_for(lambda: generation!=ver,timeout=15)
+                if ver==generation:
+                    yield b': ping\n\n'
+                    continue
+                ver=generation
+                if not permitted(key,token,ua): break
+                yield ('data: '+json.dumps(lamp_cache)+'\n\n').encode()
+        finally:
+            listeners.release()
+    return events()

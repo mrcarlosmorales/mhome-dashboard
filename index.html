@@ -99,7 +99,7 @@ function openPair(generate){
 el('net').onclick=()=>openPair(false)
 el('mode').onclick=()=>openPair(!admin)
 el('cancel').onclick=()=>{entry.value='';el('pairbox').hidden=true;el('note').textContent=''}
-el('forget').onclick=()=>{key='';localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);el('cancel').click();sense()}
+el('forget').onclick=()=>{stopEvents();key='';localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);el('cancel').click();sense()}
 el('pairform').onsubmit=async e=>{
  e.preventDefault()
  const value=entry.value.trim(),generate=admin
@@ -115,7 +115,7 @@ el('pairform').onsubmit=async e=>{
  el('note').textContent=data.code;el('note').style.font='bold 32px monospace'
  timer=setTimeout(()=>{el('note').textContent='Code expired'},300000)
  }else{
- localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);(el('remember').checked?localStorage:sessionStorage).setItem(storageKey,data.token);key=data.token;el('cancel').click();sense()
+ localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);(el('remember').checked?localStorage:sessionStorage).setItem(storageKey,data.token);stopEvents();key=data.token;el('cancel').click();sense()
  }
  }catch(err){el('note').textContent='Connection failed. Please retry.'}
  finally{el('submitpair').disabled=false}
@@ -137,18 +137,49 @@ function drawLights(values=[]){
  })
 }
 drawLights()
+let channel=null, revision=0
+function listen(){
+ if(channel||!key||document.hidden||!window.ReadableStream||!window.AbortController)return
+ const token=key, ctrl=new AbortController()
+ channel=ctrl
+ const timeout=setTimeout(()=>ctrl.abort(),195000)
+ ;(async()=>{
+ try{
+ const res=await fetch(api+'/events',{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store',redirect:'error'})
+ if(!res.ok||!res.body)return
+ const reader=res.body.getReader(), decoder=new TextDecoder()
+ let pending=''
+ while(key===token&&!ctrl.signal.aborted){
+ const part=await reader.read()
+ if(part.done||key!==token||ctrl.signal.aborted)break
+ pending+=decoder.decode(part.value,{stream:true})
+ const packets=pending.split('\n\n');pending=packets.pop()
+ for(const packet of packets)if(packet.startsWith('data: ')){
+ const lights=JSON.parse(packet.slice(6));revision++;drawLights(lights)
+ }
+ }
+ }catch(e){}finally{
+ clearTimeout(timeout)
+ if(channel===ctrl){channel=null;setTimeout(listen,3000)}
+ }
+ })()
+}
+function stopEvents(){if(channel)channel.abort();channel=null}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEvents();else sense()})
 async function sense(){
+ const rev=revision
  const token=key, card=document.querySelector('article')
  let lights=[];let label=token?'Retrying connection':'Connect Sense', watts='—'
  if(token)try{
  const response=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/sense',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined})
  if(response.ok){const data=await response.json()
- if(Array.isArray(data.lights))lights=data.lights;label='Sense unavailable'
+ if(Array.isArray(data.lights))lights=data.lights;if(token===key)listen();label='Sense unavailable'
  if(Number.isFinite(data.watts)){watts=data.watts.toLocaleString()+' W';label='Live usage'}}
  else label=response.status===401?'Pair again':'Sense unavailable'
  }catch(e){}
  if(token!==key)return
- drawLights(lights)
+ if(rev===revision||!lights.length)drawLights(lights)
+ if(!lights.length)stopEvents()
  card.querySelector('b').textContent=watts
  card.querySelector('span').textContent=label
  el('net').textContent=watts==='—'?label:'● Sense connected'
