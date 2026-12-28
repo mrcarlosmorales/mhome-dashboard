@@ -1,6 +1,10 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home • Echo test</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>MHome Dashboard</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#162f40;font:1.55vw -apple-system,Arial,sans-serif;padding:2vw}header,footer,section{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:1.5vw}strong{font-size:2vw}button{background:#12685d;color:white;border:0;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}main{position:relative;overflow:hidden;border-radius:2vw;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:white;padding:3vw;height:23vw}svg{position:absolute;right:0;bottom:0;width:63%}#time{font-size:8vw;letter-spacing:-.45vw;font-weight:600}small{font-size:2vw;letter-spacing:0}section{gap:1vw;margin:1.4vw 0}article{background:white;flex:1;padding:1.5vw;border-radius:1.3vw}b{display:block;margin:1vw 0;font-size:1.8vw}span{font-size:1.3vw;color:#546978}footer{background:#dce8e9;padding:1.4vw;border-radius:1vw;font-variant-numeric:tabular-nums}.night{background:#0b1825;color:white}.night main{background:linear-gradient(145deg,#102339,#415276)}.night article,.night footer{background:#1b3043}.night span{color:#bcd0dd}
+
+#pairbox{overflow:auto}#pairform button{min-height:44px}
+@media(max-width:760px) and (orientation:portrait){
+body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10px 0}header strong{font-size:22px}header button{font-size:15px;padding:12px}main{height:235px;padding:18px;border-radius:18px}#time{font-size:54px}small{font-size:16px}svg{width:72%}section{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}article{padding:16px;border-radius:15px}article:first-child{grid-column:1/-1}b{font-size:23px;margin:8px 0}span,footer{font-size:14px}footer{padding:14px}#pairform{padding:20px!important}#pairform strong{font-size:22px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><button id="start">Start display test</button></header>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
@@ -16,6 +20,16 @@
 <div id="hello"></div><div id="time"></div><div id="date"></div></main>
 <section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
 <audio loop id="audio" playsinline></audio>
+<div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
+<form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
+<strong id="title">Pair this display</strong>
+<p id="note" aria-live="polite"></p>
+<input id="entry" aria-label="Pairing code" autocomplete="off" style="width:100%;font:24px monospace;box-sizing:border-box;padding:12px;border:1px solid #aaa;border-radius:10px">
+<p id="trust"><label><input id="remember" type="checkbox"> Remember this device for 30 days</label></p>
+<p><button id="submitpair" style="font-size:18px;padding:12px">Pair display</button> <button type="button" id="cancel" style="font-size:18px;padding:12px;background:#435665">Close</button></p>
+<button type="button" id="mode" style="font-size:16px;color:#12685d;background:white;padding:8px">Generate a code on this Mac</button>
+<button type="button" id="forget" style="font-size:16px;background:#923e33;padding:8px">Disconnect</button>
+</form></div>
 <script>
 const el=id=>document.getElementById(id)
 document.querySelector('section').innerHTML=['⚡ Sense','🚘 Tesla','💧 Rheem','💡 Lights','🌀 Fans'].map(n=>'<article>'+n+'<b>—</b><span>Not connected</span></article>').join('')
@@ -46,11 +60,45 @@ el('audio').play().catch(()=>{});wake()
 if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
 el('start').textContent='Resume / fullscreen';tick()}
 document.onvisibilitychange=()=>{if(active){if(document.hidden)missing++;else wake()}}
-let key=localStorage.getItem('mhome-dashboard-key')||''
-el('net').onclick=()=>{
- const value=prompt('Dashboard access key (leave empty to disconnect)')
- if(value===null)return
- key=value.trim();localStorage.setItem('mhome-dashboard-key',key);sense()
+const storageKey='mhome-reader'
+localStorage.removeItem('mhome-dashboard-key')
+let key=sessionStorage.getItem(storageKey)||localStorage.getItem(storageKey)||''
+const api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+let admin=false, timer
+const entry=el('entry')
+function openPair(generate){
+ el('note').style.font='';clearTimeout(timer);admin=generate;el('trust').hidden=admin
+ el('pairbox').hidden=false;entry.value='';entry.hidden=false
+ entry.type=admin?'password':'text';entry.inputMode=admin?'text':'numeric';entry.maxLength=admin?512:6
+ el('title').textContent=admin?'Generate a pairing code':'Pair this display'
+ el('note').textContent=admin?'Paste DASHBOARD_KEY from Render. It won’t be saved.':'Enter the six digits shown on your Mac.'
+ el('mode').textContent=admin?'Enter a code instead':'Generate a code on this Mac'
+ el('submitpair').hidden=false;el('submitpair').textContent=admin?'Generate code':'Pair display'
+ el('forget').hidden=!key;entry.focus()
+}
+el('net').onclick=()=>openPair(false)
+el('mode').onclick=()=>openPair(!admin)
+el('cancel').onclick=()=>{entry.value='';el('pairbox').hidden=true;el('note').textContent=''}
+el('forget').onclick=()=>{key='';localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);el('cancel').click();sense()}
+el('pairform').onsubmit=async e=>{
+ e.preventDefault()
+ const value=entry.value.trim(),generate=admin
+ if(generate?value.length<20:!/^\d{6}$/.test(value)){el('note').textContent=generate?'Paste the full dashboard key.':'Enter six digits.';return}
+ entry.value='';el('submitpair').disabled=true;el('note').textContent='Connecting…'
+ try{
+ const res=await fetch(api+(generate?'/code':'/pair'),{method:'POST',headers:{Authorization:'Bearer '+value},redirect:'error',cache:'no-store'})
+ if(!res.ok){el('note').textContent=generate?'Check your dashboard key.':'Invalid or expired code. Try a new code.';return}
+ const data=await res.json()
+ if(generate){
+ entry.hidden=true;el('submitpair').hidden=true
+ el('title').textContent='Pairing code • 5 minutes'
+ el('note').textContent=data.code;el('note').style.font='bold 32px monospace'
+ timer=setTimeout(()=>{el('note').textContent='Code expired'},300000)
+ }else{
+ localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);(el('remember').checked?localStorage:sessionStorage).setItem(storageKey,data.token);key=data.token;el('cancel').click();sense()
+ }
+ }catch(err){el('note').textContent='Connection failed. Please retry.'}
+ finally{el('submitpair').disabled=false}
 }
 async function sense(){
  const token=key, card=document.querySelector('article')
@@ -59,7 +107,7 @@ async function sense(){
  const response=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/sense',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined})
  if(response.ok){const data=await response.json()
  if(Number.isFinite(data.watts)){watts=data.watts.toLocaleString()+' W';label='Live usage'}}
- else label=response.status===401?'Check access key':'Sense unavailable'
+ else label=response.status===401?'Pair again':'Sense unavailable'
  }catch(e){}
  if(token!==key)return
  card.querySelector('b').textContent=watts
