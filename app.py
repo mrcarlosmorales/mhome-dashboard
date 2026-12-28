@@ -146,7 +146,7 @@ def handle(env,start):
     if path=="/events":
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""))
     watts = current()
-    return reply("200 OK", {"watts":watts,"lights":light_data()})
+    return reply("200 OK", {"watts":watts,"lights":light_data(),"rheem":rheem_data()})
 
 # Only read the five switches configured in the server environment.
 import hashlib
@@ -210,6 +210,88 @@ def light_data():
             token_until=0
             lamp_next=now+310
         return lamp_cache
+
+# Read-only Rheem EcoNet status. These are the public identifiers of the EcoNet app, not secrets.
+RHEEM_API = "https://rheem.rheemconnect.com/api/v/1"
+RHEEM_APP = "e2e699cb0bb0bbb88fc8858cb5a401"
+RHEEM_HEADERS = {"ClearBlade-SystemKey":RHEEM_APP,
+                 "ClearBlade-SystemSecret":"E2E699CB0BE6C6FADDB1B0BC9A20"}
+TANK_LEVELS = [("hundread_percent",100),("fourty_percent",66),("ten_percent",33),
+               ("empty",0),("zero_percent",0)]
+rheem_lock = threading.Lock()
+rheem_cache = None
+rheem_next = 0
+rheem_token = ""
+rheem_busy = False
+
+class RheemLogin(Exception): pass
+
+def rheem_post(path, body, token=""):
+    headers = dict(RHEEM_HEADERS)
+    if token: headers["ClearBlade-UserToken"]=token
+    response = requests.post(RHEEM_API+path,headers=headers,json=body,timeout=6,allow_redirects=False)
+    if not token and response.status_code in (400,401,403): raise RheemLogin()
+    if response.status_code!=200: raise ValueError("Unavailable")
+    return response.json()
+
+def heater_state(row):
+    def field(name):
+        value = row.get(name)
+        return value if isinstance(value,dict) else {}
+    if row.get("@CONNECTED") is False: return {"state":"offline"}
+    mode = field("@MODE")
+    names = [str(n).strip() for n in mode.get("constraints",{}).get("enumText",[])]
+    status, index = str(mode.get("status") or "").strip(), mode.get("value")
+    if status not in names:
+        status = names[index] if type(index) is int and 0<=index<len(names) else ""
+    if field("@ENABLED").get("value")==0: status="Off"
+    target = field("@SETPOINT").get("value")
+    icon = str(row.get("@HOTWATER") or "")
+    return {"state":"ok",
+            "target":target if type(target) in (int,float) else None,
+            "mode":status.title(),
+            "heating":bool(str(row["@RUNNING"]).strip()) if "@RUNNING" in row else None,
+            "hot":next((level for name,level in TANK_LEVELS if "ic_tank_"+name in icon),None)}
+
+def rheem_data():
+    # Refresh in the background so a slow Rheem reply never delays Sense or lights.
+    global rheem_busy
+    email, password = os.getenv("RHEEM_EMAIL"), os.getenv("RHEEM_PASSWORD")
+    if not email or not password: return None
+    worker = None
+    with rheem_lock:
+        if not rheem_busy and (rheem_cache is None or time.monotonic()>=rheem_next):
+            worker = threading.Thread(target=read_rheem,args=(email,password),daemon=True)
+            worker.start()
+            rheem_busy = True
+    if worker and rheem_cache is None: worker.join(2)
+    return rheem_cache or {"state":"loading"}
+
+def read_rheem(email, password):
+    global rheem_cache, rheem_next, rheem_token, rheem_busy
+    now = time.monotonic()
+    token, wait = rheem_token, 300
+    try:
+        if not token:
+            auth=rheem_post("/user/auth",{"email":email,"password":password})
+            if not auth.get("options",{}).get("success"): raise RheemLogin()
+            token=auth["user_token"]
+        data=rheem_post("/code/"+RHEEM_APP+"/getUserDataForApp",{"resource":"friedrich"},token)
+        if not data.get("success"): raise ValueError("Unavailable")
+        # "equiptments" is Rheem's own spelling.
+        heater=next((e for place in data["results"]["locations"]
+                     for e in place.get("equiptments",[]) if e.get("device_type")=="WH"),None)
+        result=heater_state(heater) if heater else {"state":"missing"}
+        print("Rheem reading",result["state"],flush=True)
+    except Exception as error:
+        # Wait an hour after a rejected login so retries cannot lock the account.
+        rejected=isinstance(error,RheemLogin)
+        print("Rheem check",type(error).__name__,flush=True)
+        token=""
+        result={"state":"login" if rejected else "unavailable"}
+        if rejected: wait=3600
+    with rheem_lock:
+        rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
 
 # Encrypted events are invalidation signals only. Read state through signed GETs.
 from websocket import WebSocketApp

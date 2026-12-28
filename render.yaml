@@ -12,3 +12,7 @@ services:
         sync: false
       - key: SENSE_PASSWORD
         sync: false
+      - key: RHEEM_EMAIL
+        sync: false
+      - key: RHEEM_PASSWORD
+        sync: false

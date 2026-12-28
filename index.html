@@ -20,11 +20,16 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 .room.on p{color:#ffeaa1}
 .room.on:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffdc70}
 .room.wait{border:1px dashed #60738d;color:#d3dfed;background:#1b2c4566}
-section{margin:1vw 0}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
+section{margin:1vw 0;align-items:stretch}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
 @media(max-width:760px) and (orientation:portrait){
 main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child{grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
+
+#alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
+#lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><a href="./devices.html" style="color:inherit;font-weight:600">Manage devices</a><button id="start">Start display test</button></header>
+<div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
 <path fill="#628d90" d="M0 290L212 131 307 196 446 109 563 189 700 78V290"/>
@@ -52,11 +57,12 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 </form></div>
 <script>
 const el=id=>document.getElementById(id)
-document.querySelector('section').innerHTML=['⚡ Sense','🚘 Tesla','💧 Rheem','🌀 Fans'].map(n=>'<article>'+n+'<b>—</b><span>Not connected</span></article>').join('')
+// Tesla and Fans are hidden until connected. Add [id,title] here to show a card.
+document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem']].map(([id,n])=>'<article id="'+id+'">'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let began=0,last=Date.now(),missing=0,lock,active=false
 function tick(){
  const d=new Date(),h=d.getHours(),s=Math.floor((d-began)/1000)
- document.body.className=h>=20||h<6?'night':''
+ document.body.classList.toggle('night',h>=20||h<6)
  el('hello').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')
  el('time').innerHTML=(h%12||12)+':'+('0'+d.getMinutes()).slice(-2)+' <small>'+(h<12?'AM':'PM')+'</small>'
  el('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
@@ -143,10 +149,13 @@ function listen(){
  const token=key, ctrl=new AbortController()
  channel=ctrl
  const timeout=setTimeout(()=>ctrl.abort(),195000)
+ // Reconnect only after a stream that worked. A refusal waits for the next successful reading.
+ let opened=false
  ;(async()=>{
  try{
  const res=await fetch(api+'/events',{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store',redirect:'error'})
  if(!res.ok||!res.body)return
+ opened=true
  const reader=res.body.getReader(), decoder=new TextDecoder()
  let pending=''
  while(key===token&&!ctrl.signal.aborted){
@@ -160,29 +169,95 @@ function listen(){
  }
  }catch(e){}finally{
  clearTimeout(timeout)
- if(channel===ctrl){channel=null;setTimeout(listen,3000)}
+ if(channel===ctrl){channel=null;if(opened)setTimeout(listen,3000)}
  }
  })()
 }
 function stopEvents(){if(channel)channel.abort();channel=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEvents();else sense()})
-async function sense(){
- const rev=revision
- const token=key, card=document.querySelector('article')
- let lights=[];let label=token?'Retrying connection':'Connect Sense', watts='—'
- if(token)try{
- const response=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/sense',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined})
- if(response.ok){const data=await response.json()
- if(Array.isArray(data.lights))lights=data.lights;if(token===key)listen();label='Sense unavailable'
- if(Number.isFinite(data.watts)){watts=data.watts.toLocaleString()+' W';label='Live usage'}}
- else label=response.status===401?'Pair again':'Sense unavailable'
- }catch(e){}
- if(token!==key)return
- if(rev===revision||!lights.length)drawLights(lights)
- if(!lights.length)stopEvents()
+function drawRheem(r){
+ const card=el('rheemCard')
+ const ok=!!r&&r.state==='ok'
+ const problems={loading:'Checking…',offline:'Water heater offline',missing:'No water heater found',login:'Check Rheem login',unavailable:'Rheem unavailable'}
+ card.querySelector('b').textContent=ok&&Number.isFinite(r.target)?r.target+'°F':'—'
+ card.querySelector('span').textContent=ok?[Number.isFinite(r.target)?'Set temp':'',r.mode,r.heating===true?'Heating':r.heating===false?'Idle':'',Number.isFinite(r.hot)?r.hot+'% hot water':''].filter(Boolean).join(' · ')||'Connected':r?problems[r.state]||'Rheem unavailable':'Not connected'
+}
+function drawSense(watts,label){
+ const card=el('senseCard')
  card.querySelector('b').textContent=watts
  card.querySelector('span').textContent=label
  el('net').textContent=watts==='—'?label:'● Sense connected'
 }
-sense();setInterval(sense,61000)
+// Fetch with a time limit that also covers reading the reply.
+async function timed(url,options,ms){
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),ms)
+ try{
+ const res=await fetch(url,{...options,cache:'no-store',signal:ctrl.signal})
+ return {ok:res.ok,status:res.status,data:res.ok&&options.method!=='HEAD'?await res.json():null}
+ }finally{clearTimeout(limit)}
+}
+const wait=ms=>new Promise(done=>setTimeout(done,ms))
+const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+// The page's own host is separate from the backend, so any reply proves this screen has internet.
+async function internetUp(){
+ if(navigator.onLine===false)return false
+ try{await timed('./?up='+Date.now(),{method:'HEAD'},8000);return true}catch(e){return false}
+}
+let run=0, nextCheck, failures=0, downSince=0, lastGood=0
+function showOutage(kind){
+ const box=el('alert'), seen=lastGood?'Showing last readings from '+clock(lastGood)+'.':'No readings yet.'
+ const title=(kind==='offline'?'⚠ No internet connection':'⚠ Dashboard service not responding')+' · since '+clock(downSince)
+ const note=(kind==='offline'?'':'This screen’s internet is working. The service may be waking up. ')+seen
+ box.className=kind
+ if(box.children[0].textContent!==title)box.children[0].textContent=title
+ if(box.children[1].textContent!==note)box.children[1].textContent=note
+ box.hidden=false
+ document.body.classList.add('stale')
+ el('net').textContent='Reconnecting…'
+ if(lastGood&&el('senseCard').querySelector('b').textContent!=='—')el('senseCard').querySelector('span').textContent='Last reading'
+}
+function clearOutage(){
+ failures=downSince=0;el('alert').hidden=true;document.body.classList.remove('stale')
+}
+async function sense(){
+ const id=++run, token=key, rev=revision, begun=Date.now()
+ clearTimeout(nextCheck)
+ if(!token){clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawSense('—','Connect Sense');return}
+ let reply=null, done=false
+ // A dead connection can hang, so look for an outage before the long backend limit ends.
+ ;(async()=>{
+ for(let i=0;i<2;i++){
+ await wait(i?4000:10000)
+ if(done||id!==run||await internetUp())return
+ }
+ if(!done&&id===run){downSince=downSince||begun;showOutage('offline')}
+ })()
+ try{reply=await timed(api+'/sense',{headers:{Authorization:'Bearer '+token},redirect:'error'},45000)}catch(e){}
+ done=true
+ if(id!==run)return
+ if(reply&&reply.ok&&reply.data){
+ const data=reply.data, lights=Array.isArray(data.lights)?data.lights:[]
+ clearOutage();lastGood=Date.now()
+ if(rev===revision||!lights.length)drawLights(lights)
+ if(lights.length)listen();else stopEvents()
+ drawRheem(data.rheem)
+ if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
+ else drawSense('—','Sense unavailable')
+ nextCheck=setTimeout(sense,61000);return
+ }
+ if(reply&&reply.status===401){
+ clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawSense('—','Pair again')
+ nextCheck=setTimeout(sense,61000);return
+ }
+ downSince=downSince||begun
+ // Ignore one brief blip. Confirm with a second try before raising an alert.
+ if(++failures<2){nextCheck=setTimeout(sense,4000);return}
+ const up=!!reply||await internetUp()
+ if(id!==run)return
+ showOutage(up?'service':'offline')
+ nextCheck=setTimeout(sense,20000)
+}
+window.addEventListener('offline',sense)
+window.addEventListener('online',sense)
+sense()
 </script>
