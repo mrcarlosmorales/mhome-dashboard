@@ -564,12 +564,24 @@ def sense_live():
     return {"state":"ok","watts":watts,"always":None if always is None else round(always),
             "devices":sorted(({"name":n,"w":round(w)} for n,w in using.values() if w and w>=1),key=lambda d:-d["w"])[:40]}
 
-def read_sense(span):
+def sense_history_get(path):
     # One request at a time, so two renewals can never use up the same login.
     with lock:
         if client is None: raise ValueError("Not connected")
         stamp=time.strftime("%Y-%m-%dT%H:%M:%S.000Z",time.gmtime())
-        data=client._api_call("app/history/trends?monitor_id="+str(client.sense_monitor_id)+"&scale="+span.upper()+"&start="+stamp)
+        return client._api_call("app/history/"+path+"monitor_id="+str(client.sense_monitor_id)+"&start="+stamp)
+
+def read_bill():
+    # The billing period so far, with Sense's own projection. Costs are in cents.
+    data=sense_history_get("cumulative?")
+    used=data["consumption"]
+    return {"state":"ok","start":str(data.get("cycle_start") or "")[:40],"end":str(data.get("cycle_end") or "")[:40],
+            "day":number(data.get("steps")),"days":number(data.get("max_steps")),
+            "kwh":number(used.get("total")),"cents":number(used.get("total_cost")),
+            "trend_kwh":number(data.get("trend_consumption")),"trend_cents":number(data.get("trend_cost"))}
+
+def read_sense(span):
+    data=sense_history_get("trends?scale="+span.upper()+"&")
     used=data["consumption"]
     points=[number(v) for v in used.get("totals") or []]
     low,high=SENSE_SCALES[span]
@@ -585,12 +597,15 @@ def read_sense(span):
             "devices":sorted(({"name":n,"kwh":round(k,3),"cents":c} for n,k,c in devices if k and k>0),key=lambda d:-d["kwh"])[:40]}
 
 sense_history = {span:Background("Sense "+span,(lambda s:lambda:read_sense(s))(span),300) for span in SENSE_SCALES}
+sense_bill = Background("Sense bill",read_bill,300)
 
 def energy_page(query):
     span=query[6:] if query.startswith("range=") else "day"
     if span not in SENSE_SCALES: span="day"
     live=sense_live()
-    return {"range":span,"live":live,"history":sense_history[span].get(12) if live["state"]=="ok" else {"state":"unavailable"}}
+    if live["state"]!="ok": return {"range":span,"live":live,"history":{"state":"unavailable"},"bill":{"state":"unavailable"}}
+    sense_bill.start()
+    return {"range":span,"live":live,"history":sense_history[span].get(12),"bill":sense_bill.get(6)}
 
 def internet_page(query):
     span=query[6:] if query.startswith("range=") else "24h"
