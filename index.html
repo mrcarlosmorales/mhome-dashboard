@@ -33,8 +33,8 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
-#netCard{position:relative}#netCard:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night #netCard:after{color:#bcd0dd}#netLink{position:absolute;inset:0;border-radius:inherit;z-index:1}#netLink:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
+.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
@@ -271,21 +271,25 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-el('netCard').insertAdjacentHTML('beforeend','<a id="netLink" href="./internet.html" aria-label="Open internet details"></a>')
+for(const [id,page,name] of [['senseCard','energy','Energy'],['netCard','internet','Internet']]){
+ const link=document.createElement('a')
+ link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
+ // In display mode, open over the dashboard so fullscreen and the silent loop keep running.
+ link.onclick=e=>{
+ if(!active)return
+ e.preventDefault()
+ const frame=document.createElement('iframe');document.body.classList.add('covered')
+ frame.id='netFrame';frame.title=name;frame.src=link.getAttribute('href')
+ document.body.appendChild(frame)
+ }
+ el(id).classList.add('linked');el(id).appendChild(link)
+}
 function drawInternet(r){
  const card=el('netCard'), states={online:'Online',down:'Down'}
  const notes={loading:'Checking…',key:'Check UniFi key',unavailable:'UniFi unavailable',unknown:'Status unknown',down:'Home internet unreachable'}
  card.classList.toggle('bad',!!r&&r.state==='down')
  card.querySelector('b').textContent=r&&states[r.state]||'—'
  card.querySelector('span').textContent=!r?'Not connected':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
-}
-// In display mode, open over the dashboard so fullscreen and the silent loop keep running.
-el('netLink').onclick=e=>{
- if(!active)return
- e.preventDefault()
- const frame=document.createElement('iframe');document.body.classList.add('covered')
- frame.id='netFrame';frame.title='Internet';frame.src='./internet.html'
- document.body.appendChild(frame)
 }
 function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered')}
 async function sense(){

@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Energy · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+#ranges{display:flex;gap:8px;margin:0 0 12px}button{font:600 15px Arial;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--soft);background:none;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}
+.card{margin-bottom:12px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.legend{display:flex;gap:16px;color:var(--soft);font-size:14px}.key{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.plot{position:relative}.plot svg{display:block;width:100%;touch-action:pan-y}.plot svg:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.plot text{fill:var(--soft);font-size:13px}.tip{position:absolute;top:4px;pointer-events:none;background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:8px 11px;font-size:14px;box-shadow:0 3px 12px #0003;white-space:nowrap}.tip div{color:var(--soft)}.tip b{color:var(--ink)}
+.dim{opacity:.5}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+.scroll{max-height:320px;overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}th,td{text-align:right;padding:6px 8px;border-top:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}summary{cursor:pointer;font-weight:600;min-height:32px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.use{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0;border-top:1px solid var(--grid)}.use span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.use b{font-variant-numeric:tabular-nums}.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--grid)}.bar i{display:block;height:6px;min-width:3px;border-radius:3px;background:var(--down)}
+#ranges{flex-wrap:wrap}
+@media(max-width:900px){#tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){body{padding:12px 14px 30px}#tiles{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr;gap:0}button{padding:0 14px}}
+
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1>Energy</h1><a href="https://home.sense.com/" target="_blank" rel="noreferrer">Open Sense</a></header>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<div id="ranges" role="group" aria-label="Period"></div>
+<div id="charts">
+<div class="card"><div class="top"><h2 id="title">Energy used (kWh)</h2></div><div class="plot" id="usage"></div></div>
+<div class="pair">
+<div class="card"><div class="top"><h2>On right now</h2></div><div id="now"></div></div>
+<div class="card"><div class="top"><h2 id="mosttitle">Biggest users</h2></div><div id="most"></div></div>
+</div></div>
+<details class="card" id="tablebox"><summary>Show the numbers as a table</summary><div class="scroll"><table><thead><tr><th>Time</th><th>Energy used</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+const spans={day:'Today',week:'This week',month:'This month',year:'This year'}
+let range='day', data=null, timer, run=0, fails=0
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const num=v=>Number.isFinite(v)
+const kwh=v=>(v>=100?Math.round(v).toLocaleString():v>=10?v.toFixed(1):v.toFixed(2))
+const cost=c=>{const d=c/100;return '$'+(d>=100?Math.round(d).toLocaleString():d.toFixed(2))}
+const watts=v=>Math.round(v).toLocaleString()+' W'
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+for(const [k,name] of Object.entries(spans)){
+ const b=make('button',name);b.dataset.k=k;b.setAttribute('aria-pressed',k===range)
+ b.onclick=()=>{range=k;for(const x of el('ranges').children)x.setAttribute('aria-pressed',x.dataset.k===k);el('charts').classList.add('dim');load()}
+ el('ranges').append(b)
+}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+// Each value covers one hour, day or month, counted from the start Sense gives.
+function points(){
+ const h=data&&data.history
+ if(!h||h.state!=='ok'||!h.points.length)return []
+ const start=new Date(h.start);if(isNaN(start))return []
+ return h.points.map((v,i)=>{
+ const d=new Date(start)
+ if(data.range==='day')d.setTime(+start+i*3600000);else if(data.range==='year')d.setMonth(d.getMonth()+i);else d.setDate(d.getDate()+i)
+ return {t:+d,v:+d>Date.now()?null:v}
+ })
+}
+const when=(t,full)=>new Date(t).toLocaleString('en-US',data.range==='day'?{hour:'numeric'}:data.range==='year'?{month:full?'long':'short'}:data.range==='week'?{weekday:full?'long':'short',...(full?{month:'short',day:'numeric'}:{})}:full?{weekday:'short',month:'short',day:'numeric'}:{day:'numeric'})
+function tiles(list){
+ const live=data.live||{}, h=data.history||{}, used=list.filter(p=>num(p.v)), unit={day:'hour',week:'day',month:'day',year:'month'}[data.range]
+ const top=used.length?used.reduce((a,b)=>b.v>a.v?b:a):null
+ const items=[['Using now',num(live.watts)?watts(live.watts):'—'],['Always on',num(live.always)?watts(live.always):'—'],
+ ['Used '+spans[data.range].toLowerCase(),num(h.total)?kwh(h.total)+' kWh':'—'],['Estimated cost',h.cents>0?cost(h.cents):'—'],['Busiest '+unit+(top&&top.v>0?' · '+when(top.t,data.range==='week'?false:true):''),top&&top.v>0?kwh(top.v)+' kWh':'—']]
+ el('tiles').replaceChildren(...items.map(([k,v])=>{const t=make('div',undefined,'tile');t.append(make('small',k),make('b',v));return t}))
+}
+function nice(v){if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v));return [1,2,2.5,5,10].find(m=>m*p>=v)*p}
+function chart(list){
+ const box=el('usage');box.replaceChildren()
+ if(!list.some(p=>num(p.v))){const h=data.history||{};box.append(make('p',h.state==='loading'?'Loading usage…':h.state==='ok'?'Sense has no breakdown for this period.':'Sense history isn’t available right now.','note'));return}
+ const W=Math.max(280,box.clientWidth),H=W<560?200:240,L=46,R=8,T=10,B=26,NS='http://www.w3.org/2000/svg'
+ const top=nice(Math.max(...list.map(p=>p.v||0))), slot=(W-L-R)/list.length, wide=Math.min(48,Math.max(2,slot-Math.max(2,slot*.22))), Y=v=>H-B-v/top*(H-T-B)
+ const svg=document.createElementNS(NS,'svg')
+ const add=(tag,at,text)=>{const n=document.createElementNS(NS,tag);for(const k in at)n.setAttribute(k,at[k]);if(text!==undefined)n.textContent=text;svg.append(n);return n}
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('tabindex','0');svg.setAttribute('role','img')
+ svg.setAttribute('aria-label','Energy used, '+spans[data.range].toLowerCase()+'. Use the arrow keys to read values.')
+ for(let i=0;i<=4;i++){const v=top*i/4;add('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:'var(--grid)'});add('text',{x:L-8,y:Y(v)+4,'text-anchor':'end'},+v.toPrecision(3))}
+ const every=Math.ceil((data.range==='day'?46:34)/slot), step=data.range==='day'?[1,2,3,4,6,12].find(n=>n>=every)||12:every
+ const bars=list.map((p,i)=>{
+ const x=L+slot*i+(slot-wide)/2, h=num(p.v)&&p.v>0?Math.max(1,H-B-Y(p.v)):0, r=Math.min(4,h,wide/2)
+ if(i%step===0)add('text',{x:L+slot*(i+.5),y:H-6,'text-anchor':'middle'},when(p.t))
+ return add('path',{fill:'var(--down)',d:h?'M'+x+' '+(H-B)+'v'+-(h-r)+'q0 '+-r+' '+r+' '+-r+'h'+(wide-2*r)+'q'+r+' 0 '+r+' '+r+'v'+(h-r)+'z':''})
+ })
+ const tip=make('div',undefined,'tip');tip.hidden=true;let at=0;list.forEach((p,i)=>{if(num(p.v))at=i})
+ function show(i){
+ at=Math.max(0,Math.min(list.length-1,i));const p=list[at],x=L+slot*(at+.5)
+ bars.forEach((b,j)=>b.setAttribute('opacity',j===at?1:.45))
+ const row=make('div');row.append(make('b',num(p.v)?kwh(p.v)+' kWh':+p.t>Date.now()?'Not yet':'No reading'))
+ tip.replaceChildren(make('div',when(p.t,true)),row);tip.hidden=false
+ tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x<W/2?x+12:x-12-tip.offsetWidth))+'px'
+ }
+ const hide=()=>{tip.hidden=true;for(const b of bars)b.setAttribute('opacity',1)}
+ svg.onpointermove=svg.onpointerdown=e=>{const r=svg.getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*W/r.width-L)/slot))}
+ svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};svg.onfocus=()=>{if(svg.matches(':focus-visible'))show(at)};svg.onblur=hide
+ svg.onkeydown=e=>{const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(m){e.preventDefault();show(at+m)}}
+ box.append(svg,tip)
+}
+function list(id,rows,note){
+ const most=Math.max(...rows.map(r=>r.v))
+ el(id).replaceChildren(...(rows.length?rows.map(r=>{
+ const row=make('div',undefined,'use'),bar=make('div',undefined,'bar'),fill=make('i'),name=make('span',r.name)
+ name.title=r.name;fill.style.width=r.v/most*100+'%';bar.setAttribute('aria-hidden','true');bar.append(fill);row.append(name,make('b',r.text),bar);return row
+ }):[make('p',note,'note')]))
+}
+function draw(){
+ if(!data)return
+ const all=points(), live=data.live||{}, h=data.history||{};tiles(all)
+ el('title').textContent='Energy used · '+spans[data.range]+' (kWh)';el('mosttitle').textContent='Biggest users · '+spans[data.range]
+ chart(all)
+ list('now',(live.devices||[]).map(d=>({name:d.name,v:d.w,text:watts(d.w)})),live.state==='ok'?'Sense doesn’t see any recognized devices running.':'Sense isn’t available right now.')
+ list('most',(h.devices||[]).slice(0,12).map(d=>({name:d.name,v:d.kwh,text:kwh(d.kwh)+' kWh'+(h.total>0?' · '+Math.round(d.kwh/h.total*100)+'%':'')+(d.cents>0?' · '+cost(d.cents):'')})),h.state==='loading'?'Loading…':h.state==='ok'?'No device details for this period.':'Sense history isn’t available right now.')
+ if(el('tablebox').open)table(all)
+}
+function table(all){el('rows').replaceChildren(...all.filter(p=>num(p.v)).reverse().map(p=>{const r=make('tr');r.append(make('td',when(p.t,true)),make('td',kwh(p.v)+' kWh'));return r}))}
+el('tablebox').ontoggle=()=>{if(el('tablebox').open)table(points())}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){el('charts').hidden=el('tablebox').hidden=true;warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/energy?range='+range,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){
+ data=next;fails=0;el('charts').classList.remove('dim');warn(data.live.state==='ok'?'':'Sense isn’t responding. Trying again every few minutes.');draw()
+ timer=setTimeout(load,data.history.state==='loading'?4000:60000);return
+ }
+ if(status===401){data=null;for(const n of ['tiles','usage','now','most','rows'])el(n).replaceChildren();warn('Your access has ended. Go back Home to log in again.');return}
+ el('charts').classList.toggle('dim',!!data)
+ if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(draw,150)})
+load()
+</script>
+</body></html>

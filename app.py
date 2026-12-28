@@ -141,7 +141,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -157,7 +157,7 @@ def handle(env,start):
         me=people.owner(key,token) if path in accounts.ADMIN and not master else None
         return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
                                     env.get("HTTP_USER_AGENT",""),site(env)))
-    if path not in ("/sense","/events","/internet"):
+    if path not in ("/sense","/events","/internet","/energy"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -196,6 +196,7 @@ def handle(env,start):
     start_channel()
     if path=="/events":
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""),site(env))
+    if path=="/energy": return reply("200 OK",energy_page(env.get("QUERY_STRING","")))
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     # Start the UniFi reading first so it runs while Sense and lights are read.
@@ -549,6 +550,47 @@ def read_mocreo():
     return {"state":"ok","list":sorted((sensor_state(r) for r in rows),key=lambda s:s["name"].lower())[:24]}
 
 mocreo_live = Background("Mocreo",read_mocreo,120)
+
+# Read-only Sense details for the Energy page. They reuse the login that current() keeps.
+SENSE_SCALES = {"day":(23,25),"week":(7,7),"month":(28,31),"year":(12,12)}
+
+def sense_live():
+    watts=current()
+    if watts is None: return {"state":"unavailable"}
+    with lock: rows=list((client._realtime.get("devices") or []) if client else [])
+    using={str(d.get("id")):(str(d.get("name") or "Unnamed")[:60],number(d.get("w"))) for d in rows}
+    always=using.pop("always_on",(None,None))[1]
+    using.pop("solar",None)
+    return {"state":"ok","watts":watts,"always":None if always is None else round(always),
+            "devices":sorted(({"name":n,"w":round(w)} for n,w in using.values() if w and w>=1),key=lambda d:-d["w"])[:40]}
+
+def read_sense(span):
+    # One request at a time, so two renewals can never use up the same login.
+    with lock:
+        if client is None: raise ValueError("Not connected")
+        stamp=time.strftime("%Y-%m-%dT%H:%M:%S.000Z",time.gmtime())
+        data=client._api_call("app/history/trends?monitor_id="+str(client.sense_monitor_id)+"&scale="+span.upper()+"&start="+stamp)
+    used=data["consumption"]
+    points=[number(v) for v in used.get("totals") or []]
+    low,high=SENSE_SCALES[span]
+    if not low<=len(points)<=high:
+        # Show the total without a chart rather than guess what the values cover.
+        print("Sense breakdown",span,len(points),flush=True)
+        points=[]
+    devices=[(str(d.get("name") or "Unnamed")[:60],number(d.get("total_kwh")),number(d.get("total_cost")))
+             for d in used.get("devices") or [] if d.get("id")!="solar"]
+    return {"state":"ok","start":str(data.get("start") or "")[:40],"total":number(used.get("total")),
+            # Sense estimates costs in cents, from the electricity rate in its own settings.
+            "cents":number(used.get("total_cost")),"points":points,
+            "devices":sorted(({"name":n,"kwh":round(k,3),"cents":c} for n,k,c in devices if k and k>0),key=lambda d:-d["kwh"])[:40]}
+
+sense_history = {span:Background("Sense "+span,(lambda s:lambda:read_sense(s))(span),300) for span in SENSE_SCALES}
+
+def energy_page(query):
+    span=query[6:] if query.startswith("range=") else "day"
+    if span not in SENSE_SCALES: span="day"
+    live=sense_live()
+    return {"range":span,"live":live,"history":sense_history[span].get(12) if live["state"]=="ok" else {"state":"unavailable"}}
 
 def internet_page(query):
     span=query[6:] if query.startswith("range=") else "24h"
