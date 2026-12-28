@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: mhome-dashboard-mrcarlosmorales
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 60 app:application
+    envVars:
+      - key: DASHBOARD_KEY
+        generateValue: true
+      - key: SENSE_EMAIL
+        sync: false
+      - key: SENSE_PASSWORD
+        sync: false

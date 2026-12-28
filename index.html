@@ -1,0 +1,70 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home • Echo test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#162f40;font:1.55vw -apple-system,Arial,sans-serif;padding:2vw}header,footer,section{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:1.5vw}strong{font-size:2vw}button{background:#12685d;color:white;border:0;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}main{position:relative;overflow:hidden;border-radius:2vw;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:white;padding:3vw;height:23vw}svg{position:absolute;right:0;bottom:0;width:63%}#time{font-size:8vw;letter-spacing:-.45vw;font-weight:600}small{font-size:2vw;letter-spacing:0}section{gap:1vw;margin:1.4vw 0}article{background:white;flex:1;padding:1.5vw;border-radius:1.3vw}b{display:block;margin:1vw 0;font-size:1.8vw}span{font-size:1.3vw;color:#546978}footer{background:#dce8e9;padding:1.4vw;border-radius:1vw;font-variant-numeric:tabular-nums}.night{background:#0b1825;color:white}.night main{background:linear-gradient(145deg,#102339,#415276)}.night article,.night footer{background:#1b3043}.night span{color:#bcd0dd}
+</style>
+<header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><button id="start">Start display test</button></header>
+<main><svg viewBox="0 0 700 290" aria-hidden="true">
+<circle cx="527" cy="82" r="44" fill="#fff2c9"/>
+<path fill="#628d90" d="M0 290L212 131 307 196 446 109 563 189 700 78V290"/>
+<path fill="#316361" d="M0 290Q230 181 700 199V290"/>
+<g fill="#17474a" id="tree"><path d="M105 260l38-78h-22l33-72 33 72h-21l38 78Z"/></g><use href="#tree" x="473" y="-32"/><use href="#tree" x="420"/>
+<path fill="#f4dfbf" d="M232 254V142L325 61 418 142V254Z"/><path fill="#cfab91" d="M418 254V142L325 61H455L545 142V254"/>
+<path fill="#21384a" d="M209 149L325 44H457L567 149H411L325 70 235 149Z"/>
+<path fill="#244352" d="M256 164h39v50h-39zm96 0h39v50h-39zm-46 19h35v71h-35zm135-15h80v86h-80z"/>
+<path fill="#ffdb87" d="M260 168h31v42h-31zm96 0h31v42h-31zm-45 20h25v28h-25z"/><circle cx="325" cy="125" r="15" fill="#ffdb87" stroke="#264353" stroke-width="5"/>
+<path fill="#173f42" d="M0 290Q284 226 700 250V290"/></svg>
+<div id="hello"></div><div id="time"></div><div id="date"></div></main>
+<section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
+<audio loop id="audio" playsinline></audio>
+<script>
+const el=id=>document.getElementById(id)
+document.querySelector('section').innerHTML=['⚡ Sense','🚘 Tesla','💧 Rheem','💡 Lights','🌀 Fans'].map(n=>'<article>'+n+'<b>—</b><span>Not connected</span></article>').join('')
+let began=0,last=Date.now(),missing=0,lock,active=false
+function tick(){
+ const d=new Date(),h=d.getHours(),s=Math.floor((d-began)/1000)
+ document.body.className=h>=20||h<6?'night':''
+ el('hello').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')
+ el('time').innerHTML=(h%12||12)+':'+('0'+d.getMinutes()).slice(-2)+' <small>'+(h<12?'AM':'PM')+'</small>'
+ el('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
+ if(active){
+ if(d-last>5000)missing++
+ el('gap').textContent=missing+' pauses / exits'
+ el('elapsed').textContent='Elapsed '+[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>('0'+x).slice(-2)).join(':')
+ el('sound').textContent=el('audio').paused?'Audio paused':'Silent loop on'
+ }last=+d
+}
+tick();setInterval(tick,1000)
+async function wake(){try{if(lock&&!lock.released)return;lock=await navigator.wakeLock.request('screen');el('wake').textContent='Wake lock on';lock.onrelease=()=>el('wake').textContent='Wake lock off'}catch(e){el('wake').textContent='Wake lock unavailable'}}
+const wav=new Uint8Array(80044),view=new DataView(wav.buffer)
+wav.fill(128,44)
+for(const [i,t] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])wav.set(new TextEncoder().encode(t),i)
+for(const [i,v] of [[4,80036],[16,16],[20,65537],[24,8000],[28,8000],[32,524289],[40,80000]])view.setUint32(i,v,true)
+el('audio').src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}))
+el('start').onclick=()=>{
+if(!active){active=true;began=last=Date.now()}
+el('audio').play().catch(()=>{});wake()
+if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
+el('start').textContent='Resume / fullscreen';tick()}
+document.onvisibilitychange=()=>{if(active){if(document.hidden)missing++;else wake()}}
+let key=localStorage.getItem('mhome-dashboard-key')||''
+el('net').onclick=()=>{
+ const value=prompt('Dashboard access key (leave empty to disconnect)')
+ if(value===null)return
+ key=value.trim();localStorage.setItem('mhome-dashboard-key',key);sense()
+}
+async function sense(){
+ const token=key, card=document.querySelector('article')
+ let label=token?'Retrying connection':'Connect Sense', watts='—'
+ if(token)try{
+ const response=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/sense',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(45000):undefined})
+ if(response.ok){const data=await response.json()
+ if(Number.isFinite(data.watts)){watts=data.watts.toLocaleString()+' W';label='Live usage'}}
+ else label=response.status===401?'Check access key':'Sense unavailable'
+ }catch(e){}
+ if(token!==key)return
+ card.querySelector('b').textContent=watts
+ card.querySelector('span').textContent=label
+ el('net').textContent=watts==='—'?label:'● Sense connected'
+}
+sense();setInterval(sense,61000)
+</script>
