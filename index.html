@@ -6,7 +6,7 @@
 @media(max-width:760px) and (orientation:portrait){
 body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10px 0}header strong{font-size:22px}header button{font-size:15px;padding:12px}main{height:235px;padding:18px;border-radius:18px}#time{font-size:54px}small{font-size:16px}svg{width:72%}section{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}article{padding:16px;border-radius:15px}article:first-child{grid-column:1/-1}b{font-size:23px;margin:8px 0}span,footer{font-size:14px}footer{padding:14px}#pairform{padding:20px!important}#pairform strong{font-size:22px}}
 </style>
-<header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><button id="start">Start display test</button></header>
+<header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><a href="./devices.html" style="color:inherit;font-weight:600">Manage devices</a><button id="start">Start display test</button></header>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
 <path fill="#628d90" d="M0 290L212 131 307 196 446 109 563 189 700 78V290"/>
@@ -25,7 +25,7 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 <strong id="title">Pair this display</strong>
 <p id="note" aria-live="polite"></p>
 <input id="entry" aria-label="Pairing code" autocomplete="off" style="width:100%;font:24px monospace;box-sizing:border-box;padding:12px;border:1px solid #aaa;border-radius:10px">
-<p id="trust"><label><input id="remember" type="checkbox"> Remember this device for 30 days</label></p>
+<select id="kind" hidden style="font-size:17px;width:100%;padding:10px;margin-top:10px"><option value="">Detect device automatically</option><option value="Echo Show">Echo Show · Until revoked</option><option value="Mac">Mac · 90 days</option><option value="iPhone">iPhone · 90 days</option><option value="Tesla">Tesla · 30 days</option></select><p id="trust"><label><input id="remember" type="checkbox"> Remember this device</label></p>
 <p><button id="submitpair" style="font-size:18px;padding:12px">Pair display</button> <button type="button" id="cancel" style="font-size:18px;padding:12px;background:#435665">Close</button></p>
 <button type="button" id="mode" style="font-size:16px;color:#12685d;background:white;padding:8px">Generate a code on this Mac</button>
 <button type="button" id="forget" style="font-size:16px;background:#923e33;padding:8px">Disconnect</button>
@@ -67,7 +67,7 @@ const api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 let admin=false, timer
 const entry=el('entry')
 function openPair(generate){
- el('note').style.font='';clearTimeout(timer);admin=generate;el('trust').hidden=admin
+ el('note').style.font='';clearTimeout(timer);admin=generate;el('trust').hidden=admin;el('kind').hidden=!admin
  el('pairbox').hidden=false;entry.value='';entry.hidden=false
  entry.type=admin?'password':'text';entry.inputMode=admin?'text':'numeric';entry.maxLength=admin?512:6
  el('title').textContent=admin?'Generate a pairing code':'Pair this display'
@@ -86,11 +86,11 @@ el('pairform').onsubmit=async e=>{
  if(generate?value.length<20:!/^\d{6}$/.test(value)){el('note').textContent=generate?'Paste the full dashboard key.':'Enter six digits.';return}
  entry.value='';el('submitpair').disabled=true;el('note').textContent='Connecting…'
  try{
- const res=await fetch(api+(generate?'/code':'/pair'),{method:'POST',headers:{Authorization:'Bearer '+value},redirect:'error',cache:'no-store'})
+ const res=await fetch(api+(generate?'/code':'/pair'),{method:'POST',body:generate?el('kind').value:'',headers:{Authorization:'Bearer '+value},redirect:'error',cache:'no-store'})
  if(!res.ok){el('note').textContent=generate?'Check your dashboard key.':'Invalid or expired code. Try a new code.';return}
  const data=await res.json()
  if(generate){
- entry.hidden=true;el('submitpair').hidden=true
+ el('kind').hidden=true;entry.hidden=true;el('submitpair').hidden=true
  el('title').textContent='Pairing code • 5 minutes'
  el('note').textContent=data.code;el('note').style.font='bold 32px monospace'
  timer=setTimeout(()=>{el('note').textContent='Code expired'},300000)

@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manage devices · MHome</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:810px;padding:5vh 5vw;background:#eef4f5;color:#19374a;font:16px/1.5 system-ui}a{color:#12685d;font-weight:600}h1{letter-spacing:-1px;margin:24px 0 8px}p{margin:6px 0 18px}section,form{padding:22px;background:white;border-radius:20px;margin:16px 0}button,input{padding:12px 15px;font:inherit;border-radius:12px;border:1px solid #b5cacc}button{cursor:pointer;color:white;background:#12685d;border:none}input{width:100%;margin:8px 0 16px}article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 0;border-top:1px solid #dde6e6}article button{background:#ffefed;color:#9e342f}small{display:block;color:#4b6371}h2{font-size:20px}#msg{color:#9e342f}#lock{float:right}button:disabled{opacity:.6}
+</style>
+<a href="./">‹ Home</a><button hidden id="lock">Lock</button>
+<h1>Manage devices</h1>
+<p>Echo Show stays paired until you revoke access. Mac and iPhone access lasts 90 days. Tesla access lasts 30 days.</p>
+<form id="login"><label>Dashboard key<input type="password" id="secret" autocomplete="off" required minlength="20"></label>
+<p>Use DASHBOARD_KEY from <a href="https://dashboard.render.com/" target="_blank" rel="noreferrer">Render</a>. This page locks after five minutes.</p>
+<button>View devices</button></form>
+<div id="msg" role="status"></div>
+<section hidden id="panel"><h2>Paired browsers</h2><p>Previously paired browsers appear when they next connect. Revoking access stops new readings. Data already displayed may remain until the next refresh.</p><div id="list"></div><button id="refresh">Refresh list</button></section>
+<script>
+const $=id=>document.getElementById(id)
+let key='',timer
+function lock(){key='';clearTimeout(timer);$('secret').value='';$('panel').hidden=$('lock').hidden=true;$('login').hidden=false;$('list').replaceChildren();$('msg').textContent=''}
+$('lock').onclick=lock
+window.addEventListener('pagehide',lock)
+async function request(path,body=''){
+ const r=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/'+path,{method:'POST',body,headers:{Authorization:'Bearer '+key},cache:'no-store',redirect:'error'})
+ if(!r.ok)throw Error(r.status===401?'Check your dashboard key.':'Service unavailable. Try again.')
+ return r.json()
+}
+const date=t=>new Date(t*1000).toLocaleString()
+async function load(){
+ const current=key
+ try{
+ const data=await request('devices')
+ if(!key||current!==key)return
+ $('msg').textContent='';$('login').hidden=true;$('panel').hidden=$('lock').hidden=false
+ $('list').textContent=data.devices.length?'':'No devices have connected yet.'
+ for(const d of data.devices.sort((a,b)=>b.created-a.created)){
+ const row=document.createElement('article'),text=document.createElement('div'),detail=document.createElement('small')
+ const expired=d.expires&&d.expires<=Date.now()/1000
+ text.textContent=d.kind+' · '+d.id.slice(0,6)
+ detail.textContent='Paired '+date(d.created)+' · '+(d.revoked?'Revoked':expired?'Expired':d.expires?'Expires '+date(d.expires):'Until revoked')
+ text.append(detail);row.append(text)
+ if(!d.revoked&&!expired){
+ const btn=document.createElement('button');btn.textContent='Revoke access'
+ btn.onclick=async()=>{
+ if(btn.textContent!=='Confirm removal'){btn.textContent='Confirm removal';setTimeout(()=>btn.textContent='Revoke access',6000);return}
+ btn.disabled=true
+ try{await request('revoke',d.id);if(key)await load()}catch(e){$('msg').textContent='Could not confirm removal. Refresh to check.';btn.disabled=false}
+ };row.append(btn)}
+ $('list').append(row)
+ }
+ }catch(e){$('msg').textContent=e.message}
+}
+$('login').onsubmit=e=>{e.preventDefault();key=$('secret').value.trim();$('secret').value='';clearTimeout(timer);timer=setTimeout(lock,300000);load()}
+$('refresh').onclick=load
+</script>
