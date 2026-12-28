@@ -18,3 +18,7 @@ services:
         sync: false
       - key: UNIFI_API_KEY
         sync: false
+      - key: MOCREO_API_KEY
+        sync: false
+      - key: MOCREO_ASSET_ID
+        sync: false

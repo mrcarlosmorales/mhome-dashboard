@@ -200,9 +200,11 @@ def handle(env,start):
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
+    if mocreo_ready(): mocreo_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     return reply("200 OK", {"watts":watts,"lights":lights,"rheem":rheem,
-                            "internet":unifi_live.get(1) if unifi_ready() else None})
+                            "internet":unifi_live.get(1) if unifi_ready() else None,
+                            "temps":mocreo_live.get(1) if mocreo_ready() else None})
 
 # Only read the five switches configured in the server environment.
 import hashlib
@@ -372,7 +374,7 @@ class Background:
         wait=self.seconds
         try: value=self.read()
         except Exception as error:
-            print("UniFi",self.name,type(error).__name__,flush=True)
+            print("Check",self.name,type(error).__name__,flush=True)
             value={"state":"key" if isinstance(error,UnifiKey) else "unavailable"}
             wait=900 if isinstance(error,UnifiKey) else 120
         with self.lock:
@@ -505,6 +507,42 @@ unifi_live = Background("live",read_live,50)
 unifi_clients = Background("devices",read_clients,55)
 unifi_history = {span:Background(span,(lambda s:lambda:read_history(s))(span),300 if span=="24h" else 900)
                  for span in UNIFI_RANGES}
+
+# Read-only Mocreo temperature sensors, through Mocreo's official Smart System API.
+MOCREO_API = "https://api.mocreo.com/v1/assets/"
+
+class MocreoKey(UnifiKey): pass
+
+def mocreo_ready():
+    return bool(os.getenv("MOCREO_API_KEY") and os.getenv("MOCREO_ASSET_ID"))
+
+def sensor_state(row):
+    attributes, values = row.get("attributes") or {}, row.get("properties") or {}
+    celsius, humidity, battery = (number(values.get(k)) for k in ("temperature","humidity","battery_percentage"))
+    # Mocreo always reports Celsius. Leave out impossible values instead of guessing their scale.
+    if celsius is not None and not -100<=celsius<=150: celsius=None
+    if humidity is not None and not 0<=humidity<=100: humidity=None
+    label=(attributes.get("labels") or {}).get("displayName")
+    return {"name":str(label or row.get("name") or "Sensor").strip()[:40],
+            "temp":None if celsius is None else round(celsius*9/5+32,1),
+            "humidity":None if humidity is None else round(humidity),
+            "battery":battery,"online":attributes.get("online") is not False}
+
+def read_mocreo():
+    asset=os.environ["MOCREO_ASSET_ID"].strip()
+    if not re.fullmatch("[A-Za-z0-9_-]{6,64}",asset): raise MocreoKey()
+    response=requests.get(MOCREO_API+asset+"/devices",timeout=8,allow_redirects=False,
+                          headers={"X-API-Key":os.environ["MOCREO_API_KEY"].strip(),"Accept":"application/json"})
+    if response.status_code in (400,401,403,404): raise MocreoKey()
+    if response.status_code!=200: raise ValueError("Unavailable")
+    data=response.json()
+    if not data.get("success"): raise ValueError("Unavailable")
+    # Leave out hubs and sensors that don't measure temperature, such as leak sensors.
+    rows=[r for r in data["result"] if r.get("type")!="HUB" and "temperature" in (r.get("properties") or {})]
+    print("Mocreo sensors",len(rows),flush=True)
+    return {"state":"ok","list":sorted((sensor_state(r) for r in rows),key=lambda s:s["name"].lower())[:24]}
+
+mocreo_live = Background("Mocreo",read_mocreo,120)
 
 def internet_page(query):
     span=query[6:] if query.startswith("range=") else "24h"
