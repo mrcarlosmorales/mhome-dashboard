@@ -26,7 +26,8 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}}
+#netCard{position:relative}#netCard:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night #netCard:after{color:#bcd0dd}#netLink{position:absolute;inset:0;border-radius:inherit;z-index:1}#netLink:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><a href="./devices.html" style="color:inherit;font-weight:600">Manage devices</a><button id="start">Start display test</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
@@ -58,7 +59,7 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 <script>
 const el=id=>document.getElementById(id)
 // Tesla and Fans are hidden until connected. Add [id,title] here to show a card.
-document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem']].map(([id,n])=>'<article id="'+id+'">'+n+'<b>—</b><span>Not connected</span></article>').join('')
+document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'">'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let began=0,last=Date.now(),missing=0,lock,active=false
 function tick(){
  const d=new Date(),h=d.getHours(),s=Math.floor((d-began)/1000)
@@ -219,10 +220,31 @@ function showOutage(kind){
 function clearOutage(){
  failures=downSince=0;el('alert').hidden=true;document.body.classList.remove('stale')
 }
+function speed(bps){
+ const m=bps/1e6
+ return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
+}
+el('netCard').insertAdjacentHTML('beforeend','<a id="netLink" href="./internet.html" aria-label="Open internet details"></a>')
+function drawInternet(r){
+ const card=el('netCard'), states={online:'Online',down:'Down'}
+ const notes={loading:'Checking…',key:'Check UniFi key',unavailable:'UniFi unavailable',unknown:'Status unknown',down:'Home internet unreachable'}
+ card.classList.toggle('bad',!!r&&r.state==='down')
+ card.querySelector('b').textContent=r&&states[r.state]||'—'
+ card.querySelector('span').textContent=!r?'Not connected':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
+}
+// In display mode, open over the dashboard so fullscreen and the silent loop keep running.
+el('netLink').onclick=e=>{
+ if(!active)return
+ e.preventDefault()
+ const frame=document.createElement('iframe')
+ frame.id='netFrame';frame.title='Internet';frame.src='./internet.html'
+ document.body.appendChild(frame)
+}
+function closeInternet(){const frame=el('netFrame');if(frame)frame.remove()}
 async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
- if(!token){clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -241,12 +263,13 @@ async function sense(){
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
+ drawInternet(data.internet)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else drawSense('—','Sense unavailable')
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawSense('—','Pair again')
+ clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawSense('—','Pair again')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun

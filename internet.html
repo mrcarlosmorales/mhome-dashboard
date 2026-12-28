@@ -1,0 +1,153 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Internet · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+#ranges{display:flex;gap:8px;margin:0 0 12px}button{font:600 15px Arial;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--soft);background:none;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}
+.card{margin-bottom:12px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.legend{display:flex;gap:16px;color:var(--soft);font-size:14px}.key{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.plot{position:relative}.plot svg{display:block;width:100%;touch-action:pan-y}.plot svg:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.plot text{fill:var(--soft);font-size:13px}.tip{position:absolute;top:4px;pointer-events:none;background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:8px 11px;font-size:14px;box-shadow:0 3px 12px #0003;white-space:nowrap}.tip div{color:var(--soft)}.tip b{color:var(--ink)}
+.dim{opacity:.5}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+#devices{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 22px}.dev{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--grid)}.dev span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dev span:last-child{color:var(--soft);flex:none}
+.scroll{max-height:320px;overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}th,td{text-align:right;padding:6px 8px;border-top:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:900px){#tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:560px){body{padding:12px 14px 30px}#tiles{grid-template-columns:1fr 1fr}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1>Internet</h1><a href="https://unifi.ui.com/" target="_blank" rel="noreferrer">Open UniFi</a></header>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<div id="ranges" role="group" aria-label="Time range"></div>
+<div id="charts">
+<div class="card"><div class="top"><h2>Traffic (Mbps)</h2><div class="legend"><span><i class="key" style="background:var(--down)"></i>Download</span><span><i class="key" style="background:var(--up)"></i>Upload</span></div></div><div class="plot" id="traffic"></div><p class="note" id="peaks"></p></div>
+<div class="card"><div class="top"><h2>Delay (ms)</h2></div><div class="plot" id="delay"></div><p class="note">Lower is better. A gap in a line means UniFi has no reading for that time, which can happen during an outage. Uptime leaves those times out.</p></div>
+</div>
+<div class="card"><div class="top"><h2>Connected devices</h2><span class="note" id="devcount" style="margin:0"></span></div><div id="devices"></div></div>
+<details class="card" id="tablebox"><summary>Show the numbers as a table</summary><div class="scroll"><table><thead><tr><th>Time</th><th>Download</th><th>Upload</th><th>Delay</th><th>Packet loss</th><th>Uptime</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+const spans={'24h':'24 hours','7d':'7 days','30d':'30 days'}
+let range='24h', data=null, timer, run=0, fails=0
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const num=v=>Number.isFinite(v)
+const mbps=m=>(m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+for(const [k,name] of Object.entries(spans)){
+ const b=make('button',name);b.dataset.k=k;b.setAttribute('aria-pressed',k===range)
+ b.onclick=()=>{range=k;for(const x of el('ranges').children)x.setAttribute('aria-pressed',x.dataset.k===k);el('charts').classList.add('dim');load()}
+ el('ranges').append(b)
+}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+function points(){
+ return data&&data.history&&data.history.state==='ok'?data.history.points.map(p=>({t:p[0]*1000,down:num(p[1])?p[1]/1000:null,up:num(p[2])?p[2]/1000:null,delay:p[3],loss:p[4],uptime:p[5]})):[]
+}
+function tiles(list){
+ const live=data.live||{}, pick=k=>list.map(p=>p[k]).filter(num), up=pick('uptime'), loss=pick('loss'), lag=pick('delay')
+ const status={online:'Online',down:'Down',key:'Check UniFi key',loading:'Checking…',unknown:'Unknown'}
+ const items=[['Status'+(live.isp?' · '+live.isp:''),data.live?status[live.state]||'UniFi unavailable':'Not connected'],
+ ['Download now',num(live.down)?mbps(live.down/1e6)+' Mbps':'—'],['Upload now',num(live.up)?mbps(live.up/1e6)+' Mbps':'—'],
+ ['Average delay',lag.length?Math.round(mean(lag))+' ms':'—'],['Packet loss',loss.length?mean(loss).toFixed(mean(loss)<1?2:1)+'%':'—'],
+ ['Uptime · '+spans[data.range],up.length?(Math.floor(mean(up)*100)/100)+'%':'—']]
+ el('tiles').replaceChildren(...items.map(([k,v],i)=>{const t=make('div',undefined,'tile'+(i===0&&live.state==='down'?' bad':''));t.append(make('small',k),make('b',v));return t}))
+}
+const when=(t,full)=>new Date(t).toLocaleString('en-US',data.range==='24h'&&!full?{hour:'numeric',minute:'2-digit'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+function nice(v){if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v));return [1,2,2.5,5,10].find(m=>m*p>=v)*p}
+function chart(id,list,series,unit,fmt){
+ const box=el(id);box.replaceChildren()
+ const good=list.filter(p=>series.some(s=>num(p[s.k])))
+ if(!good.length){box.append(make('p',data.history&&data.history.state==='key'?'Check the UniFi key in Render.':data.history&&data.history.state==='loading'?'Loading history…':'No history available yet.','note'));return}
+ const W=Math.max(280,box.clientWidth),H=W<560?190:230,L=46,R=12,T=10,B=26,NS='http://www.w3.org/2000/svg'
+ const step=data.history.step*1000, t0=good[0].t, t1=Math.max(good[good.length-1].t,t0+step)
+ const top=nice(Math.max(...good.flatMap(p=>series.map(s=>p[s.k]).filter(num))))
+ const X=t=>L+(t-t0)/(t1-t0)*(W-L-R), Y=v=>H-B-v/top*(H-T-B)
+ const svg=document.createElementNS(NS,'svg')
+ const add=(tag,at,text)=>{const n=document.createElementNS(NS,tag);for(const k in at)n.setAttribute(k,at[k]);if(text!==undefined)n.textContent=text;svg.append(n);return n}
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('tabindex','0');svg.setAttribute('role','img')
+ svg.setAttribute('aria-label',series.map(s=>s.name).join(' and ')+' over the last '+spans[data.range]+'. Use the arrow keys to read values.')
+ for(let i=0;i<=4;i++){const v=top*i/4;add('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:'var(--grid)'});add('text',{x:L-8,y:Y(v)+4,'text-anchor':'end'},+v.toPrecision(3))}
+ const tick=new Date(t0);tick.setHours(0,0,0,0)
+ const small=W<560, hours=data.range==='24h'?(small?6:3):24*(data.range==='7d'?(small?2:1):(small?7:3))
+ for(;+tick<=t1;tick.setHours(tick.getHours()+hours)){
+ const x=X(+tick);if(x<L+14||x>W-R-22)continue
+ add('text',{x,y:H-6,'text-anchor':'middle'},tick.toLocaleString('en-US',data.range==='24h'?{hour:'numeric'}:{month:'short',day:'numeric'}))
+ }
+ for(const s of series){
+ let d='',prev=null
+ for(const p of list){
+ if(!num(p[s.k])){prev=null;continue}
+ d+=(prev!==null&&p.t-prev<=step*1.5?'L':'M')+X(p.t).toFixed(1)+' '+Y(p[s.k]).toFixed(1);if(prev===null||p.t-prev>step*1.5)d+='h.01';prev=p.t
+ }
+ add('path',{d,fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'})
+ }
+ const hair=add('line',{y1:T,y2:H-B,stroke:'var(--soft)',visibility:'hidden'}), dots=series.map(s=>add('circle',{r:5,fill:s.color,stroke:'var(--card)','stroke-width':2,visibility:'hidden'}))
+ const tip=make('div',undefined,'tip');tip.hidden=true;let at=good.length-1
+ function show(i){
+ at=Math.max(0,Math.min(good.length-1,i));const p=good[at],x=X(p.t)
+ hair.setAttribute('x1',x);hair.setAttribute('x2',x);hair.setAttribute('visibility','visible')
+ tip.replaceChildren(make('div',when(p.t)))
+ series.forEach((s,j)=>{const ok=num(p[s.k]);dots[j].setAttribute('visibility',ok?'visible':'hidden');if(ok){dots[j].setAttribute('cx',x);dots[j].setAttribute('cy',Y(p[s.k]))}
+ const row=make('div'),key=make('i',undefined,'key');key.style.background=s.color;row.append(key,make('b',ok?fmt(p[s.k])+' '+unit:'No reading'),' '+s.name);tip.append(row)})
+ tip.hidden=false;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,x<W/2?x+12:x-12-tip.offsetWidth))+'px'
+ }
+ const hide=()=>{tip.hidden=true;for(const n of [hair,...dots])n.setAttribute('visibility','hidden')}
+ svg.onpointermove=svg.onpointerdown=e=>{const r=svg.getBoundingClientRect(),t=t0+((e.clientX-r.left)*W/r.width-L)/(W-L-R)*(t1-t0);let best=0;good.forEach((p,i)=>{if(Math.abs(p.t-t)<Math.abs(good[best].t-t))best=i});show(best)}
+ svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};svg.onfocus=()=>{if(svg.matches(':focus-visible'))show(at)};svg.onblur=hide
+ svg.onkeydown=e=>{const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(m){e.preventDefault();show(at+m)}}
+ box.append(svg,tip)
+}
+function draw(){
+ if(!data)return
+ const list=points();tiles(list)
+ chart('traffic',list,[{k:'down',name:'Download',color:'var(--down)'},{k:'up',name:'Upload',color:'var(--up)'}],'Mbps',mbps)
+ chart('delay',list,[{k:'delay',name:'Delay',color:'var(--down)'}],'ms',v=>+v.toFixed(1))
+ const d=list.filter(p=>num(p.down)),u=list.filter(p=>num(p.up)),max=(a,k)=>a.reduce((x,y)=>y[k]>x[k]?y:x)
+ el('peaks').textContent=d.length&&u.length?'Busiest download: '+mbps(max(d,'down').down)+' Mbps, '+when(max(d,'down').t,true)+'. Busiest upload: '+mbps(max(u,'up').up)+' Mbps, '+when(max(u,'up').t,true)+'.':''
+ const dev=data.devices||{}, kinds={WIRELESS:'Wi-Fi',WIRED:'Wired',VPN:'VPN',TELEPORT:'Teleport'}
+ if(dev.state==='ok'){
+ const count=k=>dev.list.filter(x=>x.type===k).length
+ el('devcount').textContent=dev.total+' connected · '+count('WIRELESS')+' Wi-Fi · '+count('WIRED')+' wired'
+ el('devices').replaceChildren(...[...dev.list].sort((a,b)=>a.name.localeCompare(b.name)).map(x=>{const r=make('div',undefined,'dev');const n=make('span',x.name);n.title=x.name;r.append(n,make('span',kinds[x.type]||x.type||''));return r}))
+ }else{
+ el('devcount').textContent='';el('devices').replaceChildren(make('p',!data.live?'UniFi isn’t connected yet.':dev.state==='loading'?'Loading devices…':'The device list isn’t available. It needs UniFi OS 5.0.3 or newer, and your internet must be up.','note'))
+ }
+ if(el('tablebox').open)table(list)
+}
+function table(list){
+ const cell=(v,f)=>make('td',num(v)?f(v):'—')
+ el('rows').replaceChildren(...[...list].reverse().map(p=>{const r=make('tr');r.append(make('td',when(p.t,true)),cell(p.down,v=>mbps(v)+' Mbps'),cell(p.up,v=>mbps(v)+' Mbps'),cell(p.delay,v=>+v.toFixed(1)+' ms'),cell(p.loss,v=>+v.toFixed(2)+'%'),cell(p.uptime,v=>+v.toFixed(2)+'%'));return r}))
+}
+el('tablebox').ontoggle=()=>{if(el('tablebox').open)table(points())}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){el('charts').hidden=true;warn('This screen isn’t paired. Go back Home and pair it first.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/internet?range='+range,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){
+ data=next;fails=0;el('charts').classList.remove('dim');warn('');draw()
+ const loading=['live','history','devices'].some(k=>data[k]&&data[k].state==='loading')
+ timer=setTimeout(load,loading?4000:60000);return
+ }
+ if(status===401){data=null;for(const n of ['tiles','traffic','delay','devices','rows'])el(n).replaceChildren();el('peaks').textContent=el('devcount').textContent='';warn('This screen is no longer paired. Go back Home and pair it again.');return}
+ el('charts').classList.toggle('dim',!!data)
+ if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(draw,150)})
+load()
+</script>
+</body></html>

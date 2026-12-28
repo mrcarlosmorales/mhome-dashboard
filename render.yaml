@@ -16,3 +16,5 @@ services:
         sync: false
       - key: RHEEM_PASSWORD
         sync: false
+      - key: UNIFI_API_KEY
+        sync: false

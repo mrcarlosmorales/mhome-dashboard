@@ -100,7 +100,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/code","/pair","/devices","/revoke"):
+    if path not in ("/sense","/events","/internet","/code","/pair","/devices","/revoke"):
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -109,7 +109,7 @@ def handle(env,start):
     header = env.get("HTTP_AUTHORIZATION","").encode()
     token = header[7:] if header.startswith(b"Bearer ") else b""
     admin = hmac.compare_digest(token,key.encode())
-    if path not in ("/sense","/events"):
+    if path not in ("/sense","/events","/internet"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin: return reply("401 Unauthorized")
         arg=env["wsgi.input"].read(min(128,int(env.get("CONTENT_LENGTH") or 0))).decode()
@@ -145,8 +145,13 @@ def handle(env,start):
     start_channel()
     if path=="/events":
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""))
-    watts = current()
-    return reply("200 OK", {"watts":watts,"lights":light_data(),"rheem":rheem_data()})
+    if path=="/internet":
+        return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
+    # Start the UniFi reading first so it runs while Sense and lights are read.
+    if unifi_ready(): unifi_live.start()
+    watts, lights, rheem = current(), light_data(), rheem_data()
+    return reply("200 OK", {"watts":watts,"lights":lights,"rheem":rheem,
+                            "internet":unifi_live.get(1) if unifi_ready() else None})
 
 # Only read the five switches configured in the server environment.
 import hashlib
@@ -292,6 +297,158 @@ def read_rheem(email, password):
         if rejected: wait=3600
     with rheem_lock:
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
+
+# Read-only UniFi status through UniFi's official cloud API. Only GET requests are made.
+from datetime import datetime
+UNIFI_API = "https://api.ui.com"
+UNIFI_RANGES = {"24h":("5m",300),"7d":("1h",3600),"30d":("1h",3600)}
+
+class UnifiKey(Exception): pass
+
+class Background:
+    """Refresh a reading on its own thread, and keep serving the last one meanwhile."""
+    def __init__(self, name, read, seconds):
+        self.name, self.read, self.seconds = name, read, seconds
+        self.lock, self.idle = threading.Lock(), threading.Event()
+        self.value, self.due, self.busy = None, 0, False
+    def start(self):
+        with self.lock:
+            if self.busy or time.monotonic()<self.due: return
+            self.busy=True
+            self.idle.clear()
+            threading.Thread(target=self.run,daemon=True).start()
+    def run(self):
+        wait=self.seconds
+        try: value=self.read()
+        except Exception as error:
+            print("UniFi",self.name,type(error).__name__,flush=True)
+            value={"state":"key" if isinstance(error,UnifiKey) else "unavailable"}
+            wait=900 if isinstance(error,UnifiKey) else 120
+        with self.lock:
+            self.value, self.due, self.busy = value, time.monotonic()+wait, False
+        self.idle.set()
+    def get(self, wait):
+        self.start()
+        if self.busy: self.idle.wait(wait)
+        return self.value or {"state":"loading"}
+
+def unifi_ready():
+    return bool(os.getenv("UNIFI_API_KEY"))
+
+def unifi_get(path, params=None):
+    response = requests.get(UNIFI_API+path,params=params,timeout=8,allow_redirects=False,
+                            headers={"X-API-Key":os.environ["UNIFI_API_KEY"].strip(),"Accept":"application/json"})
+    if response.status_code==401: raise UnifiKey()
+    if response.status_code!=200: raise ValueError("Unavailable")
+    return response.json()
+
+unifi_lock = threading.Lock()
+unifi_home = {}
+unifi_local = {}
+local_retry = 0
+
+def find_home():
+    # The console with a gateway is the home connection. Look it up once an hour.
+    with unifi_lock:
+        if unifi_home and time.monotonic()<unifi_home["until"]: return dict(unifi_home)
+        sites=[s for s in unifi_get("/v1/sites")["data"] if s.get("hostId")]
+        if not sites: raise ValueError("No site")
+        def gateways(site):
+            counts=((site.get("statistics") or {}).get("counts") or {})
+            return (counts.get("gatewayDevice") or 0, bool(site.get("isOwner")))
+        site=max(sites,key=gateways)
+        if not re.fullmatch(r"[A-Za-z0-9:_-]{1,200}",site["hostId"]): raise ValueError("Host")
+        isp=((site.get("statistics") or {}).get("ispInfo") or {})
+        unifi_home.update(host=site["hostId"],site=site.get("siteId"),
+                          name=(site.get("meta") or {}).get("name"),
+                          isp=isp.get("name") or isp.get("organization") or "",
+                          until=time.monotonic()+3600)
+        return dict(unifi_home)
+
+def local_get(home, path, params=None):
+    return unifi_get("/v1/connector/consoles/"+home["host"]+"/network/integration/v1/sites"+path,params)
+
+def find_local(home):
+    # The console's own site and gateway IDs differ from the cloud ones.
+    with unifi_lock:
+        if unifi_local and time.monotonic()<unifi_local["until"]: return dict(unifi_local)
+        sites=local_get(home,"")["data"]
+        site=next((s for s in sites if s.get("internalReference")==home["name"]),sites[0])["id"]
+        devices=local_get(home,"/"+site+"/devices",{"limit":200})["data"]
+        gateway=next((d["id"] for d in devices if "gateway" in (d.get("features") or [])),None)
+        unifi_local.update(site=site,gateway=gateway,until=time.monotonic()+3600)
+        return dict(unifi_local)
+
+def number(value):
+    return value if type(value) in (int,float) else None
+
+def read_live():
+    global local_retry
+    home=find_home()
+    host=unifi_get("/v1/hosts/"+home["host"])["data"]
+    link=str((host.get("reportedState") or {}).get("state") or "").lower()
+    result={"state":"unknown","isp":home["isp"],"down":None,"up":None}
+    if link=="connected": result["state"]="online"
+    elif link=="disconnected":
+        # The console lost contact with UniFi: home internet or the console itself is down.
+        return dict(result,state="down",since=str(host.get("lastConnectionStateChange") or "")[:40])
+    if time.monotonic()<local_retry: return result
+    try:
+        local=find_local(home)
+        if local["gateway"]:
+            stats=local_get(home,"/"+local["site"]+"/devices/"+local["gateway"]+"/statistics/latest")
+            uplink=stats.get("uplink") or {}
+            result.update(down=number(uplink.get("rxRateBps")),up=number(uplink.get("txRateBps")))
+        # A reply from inside the house proves its internet is working.
+        result["state"]="online"
+    except Exception as error:
+        # Older consoles lack this connection, so the charts must work without it.
+        print("UniFi console",type(error).__name__,flush=True)
+        with unifi_lock: unifi_local.clear()
+        local_retry=time.monotonic()+(600 if link=="connected" else 60)
+    return result
+
+def read_history(span):
+    interval, step = UNIFI_RANGES[span]
+    home=find_home()
+    points={}
+    for row in unifi_get("/v1/isp-metrics/"+interval,{"duration":span})["data"]:
+        if row.get("hostId")!=home["host"] or (home["site"] and row.get("siteId")!=home["site"]): continue
+        for period in row.get("periods") or []:
+            wan=(period.get("data") or {}).get("wan") or {}
+            stamp=datetime.fromisoformat(period["metricTime"].replace("Z","+00:00")).timestamp()
+            points[int(stamp)]=[int(stamp)]+[number(wan.get(k)) for k in
+                               ("download_kbps","upload_kbps","avgLatency","packetLoss","uptime")]
+    return {"state":"ok","step":step,"points":[points[t] for t in sorted(points)]}
+
+def read_clients():
+    home=find_home()
+    local=find_local(home)
+    rows,total=[],0
+    while len(rows)<600:
+        page=local_get(home,"/"+local["site"]+"/clients",{"limit":200,"offset":len(rows)})
+        total=page.get("totalCount") or 0
+        if not page["data"]: break
+        rows+=page["data"]
+        if len(rows)>=total: break
+    # Send names and connection type only. Leave out IP addresses and IDs.
+    return {"state":"ok","total":max(total,len(rows)),
+            "list":[{"name":str(r.get("name") or "Unnamed device")[:80],"type":str(r.get("type") or ""),
+                     "since":str(r.get("connectedAt") or "")[:40]} for r in rows]}
+
+unifi_live = Background("live",read_live,50)
+unifi_clients = Background("devices",read_clients,55)
+unifi_history = {span:Background(span,(lambda s:lambda:read_history(s))(span),300 if span=="24h" else 900)
+                 for span in UNIFI_RANGES}
+
+def internet_page(query):
+    span=query[6:] if query.startswith("range=") else "24h"
+    if span not in UNIFI_RANGES: span="24h"
+    if not unifi_ready(): return {"range":span,"live":None}
+    parts={"live":unifi_live,"history":unifi_history[span],"devices":unifi_clients}
+    for part in parts.values(): part.start()
+    until=time.monotonic()+12
+    return dict({name:part.get(max(0,until-time.monotonic())) for name,part in parts.items()},range=span)
 
 # Encrypted events are invalidation signals only. Read state through signed GETs.
 from websocket import WebSocketApp
