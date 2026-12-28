@@ -530,6 +530,7 @@ def sensor_state(row):
     return {"name":str(label or row.get("name") or "Sensor").strip()[:40],
             "temp":None if celsius is None else round(celsius*9/5+32,1),
             "humidity":None if humidity is None else round(humidity),
+            "seen":round(seen) if seen else None,
             "age":max(0,round((time.time()-seen)/60)) if seen else None,
             "battery":battery,"online":attributes.get("online") is not False}
 
