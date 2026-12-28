@@ -122,17 +122,21 @@ def close_session(key,token):
 import accounts
 people = accounts.Accounts(lambda *a:db(*a),open_session,close_sessions,close_session,device_type)
 
+def site(env):
+    origin=env.get("HTTP_ORIGIN","")
+    return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
+
 def application(env,start):
     try: return handle(env,start)
     except Exception:
-        start("503 Service Unavailable",[("Cache-Control","no-store"),("Access-Control-Allow-Origin","https://mrcarlosmorales.github.io")])
+        start("503 Service Unavailable",[("Cache-Control","no-store"),("Access-Control-Allow-Origin",site(env)),("Vary","Origin")])
         return [b'{}']
 
 def handle(env,start):
 
     def reply(status, data=None):
         start(status, [("Content-Type","application/json"),("Cache-Control","no-store"),
-                       ("Access-Control-Allow-Origin","https://mrcarlosmorales.github.io"),
+                       ("Access-Control-Allow-Origin",site(env)),("Vary","Origin"),
                        ("Access-Control-Allow-Headers","Authorization"),
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
@@ -152,7 +156,7 @@ def handle(env,start):
         if not 0<=size<=16384: return reply("413 Content Too Large")
         me=people.owner(key,token) if path in accounts.ADMIN and not master else None
         return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
-                                    env.get("HTTP_USER_AGENT","")))
+                                    env.get("HTTP_USER_AGENT",""),site(env)))
     if path not in ("/sense","/events","/internet"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
@@ -191,7 +195,7 @@ def handle(env,start):
         return reply("401 Unauthorized")
     start_channel()
     if path=="/events":
-        return stream(start,token,key,env.get("HTTP_USER_AGENT",""))
+        return stream(start,token,key,env.get("HTTP_USER_AGENT",""),site(env))
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     # Start the UniFi reading first so it runs while Sense and lights are read.
@@ -584,12 +588,12 @@ def start_channel():
         for fn in (watch_lights,refresh_events):
             threading.Thread(target=fn,daemon=True).start()
 
-def stream(start,token,key,ua):
+def stream(start,token,key,ua,origin):
     if not listeners.acquire(False):
         start('503 Service Unavailable',[])
         return [b'']
     start('200 OK',[('Content-Type','text/event-stream'),('Cache-Control','no-cache, no-transform'),
-                    ('X-Accel-Buffering','no'),('Access-Control-Allow-Origin','https://mrcarlosmorales.github.io')])
+                    ('X-Accel-Buffering','no'),('Access-Control-Allow-Origin',origin),('Vary','Origin')])
     def events():
         try:
             until=time.monotonic()+170

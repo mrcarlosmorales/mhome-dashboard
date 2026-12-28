@@ -6,8 +6,9 @@ from webauthn import (generate_authentication_options, generate_registration_opt
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-RP_ID = "mrcarlosmorales.github.io"
-ORIGIN = "https://"+RP_ID
+# Each address has its own passkeys. The first is used when a request names neither.
+ORIGINS = ["https://mrcarlosmorales.github.io","https://dashboard.themoraleshome.com"]
+def domain(origin): return origin.split("://")[1].split(":")[0]
 USERS = "mhome:users:v1"
 PASSKEYS = "mhome:passkeys:v1"
 LOG = "mhome:log:v1"
@@ -96,10 +97,10 @@ class Accounts:
             if user.get("invite")==digest and user["invite_until"]>time.time(): return ident,user
         raise Refuse("403 Forbidden","This invitation was already used or has expired. Ask for a new one.")
 
-    def public(self, path, key, token, data, ua):
+    def public(self, path, key, token, data, ua, origin):
         kind=self.device_type(ua)
         if path=="/auth/options":
-            options=generate_authentication_options(rp_id=RP_ID,challenge=new_challenge(key,b"login"),timeout=300000,
+            options=generate_authentication_options(rp_id=domain(origin),challenge=new_challenge(key,b"login"),timeout=300000,
                                                     user_verification=UserVerificationRequirement.REQUIRED)
             return {"options":json.loads(options_to_json(options))}
         limit()
@@ -107,13 +108,13 @@ class Accounts:
             self.close_session(key,token)
             return {"ok":True}
         with lock:
-            if path=="/auth/login": return self.login(key,data,kind)
+            if path=="/auth/login": return self.login(key,data,kind,origin)
             ident,user=self.invited(key,data.get("invite"))
             purpose=b"register:"+user["invite"].encode()
             if path=="/auth/invite":
                 mine=[PublicKeyCredentialDescriptor(id=decode(c)) for c,p in self.rows(PASSKEYS).items() if p["user"]==ident]
                 options=generate_registration_options(
-                    rp_id=RP_ID,rp_name="MHome",user_name=user["name"],user_display_name=user["name"],
+                    rp_id=domain(origin),rp_name="MHome",user_name=user["name"],user_display_name=user["name"],
                     user_id=ident.encode(),challenge=new_challenge(key,purpose),timeout=300000,exclude_credentials=mine,
                     authenticator_selection=AuthenticatorSelectionCriteria(
                         resident_key=ResidentKeyRequirement.REQUIRED,user_verification=UserVerificationRequirement.REQUIRED))
@@ -121,8 +122,8 @@ class Accounts:
             credential=data.get("credential")
             challenge=spend_challenge(key,purpose,credential)
             try:
-                made=verify_registration_response(credential=credential,expected_challenge=challenge,expected_rp_id=RP_ID,
-                                                  expected_origin=ORIGIN,require_user_verification=True)
+                made=verify_registration_response(credential=credential,expected_challenge=challenge,expected_rp_id=domain(origin),
+                                                  expected_origin=origin,require_user_verification=True)
             except Exception: raise Refuse("400 Bad Request","The passkey couldn’t be verified. Try again.")
             name=encode(made.credential_id)
             if self.row(PASSKEYS,name): raise Refuse("400 Bad Request","That passkey is already registered.")
@@ -135,7 +136,7 @@ class Accounts:
             self.log("Registered on "+kind+("" if approved else ", waiting for approval"),user["name"])
             return {"status":"ready" if approved else "waiting","name":user["name"]}
 
-    def login(self, key, data, kind):
+    def login(self, key, data, kind, origin):
         credential=data.get("credential")
         challenge=spend_challenge(key,b"login",credential)
         name=credential.get("id") if isinstance(credential.get("id"),str) else ""
@@ -146,7 +147,7 @@ class Accounts:
             raise Refuse("403 Forbidden","This passkey doesn’t have access.")
         try:
             result=verify_authentication_response(
-                credential=credential,expected_challenge=challenge,expected_rp_id=RP_ID,expected_origin=ORIGIN,
+                credential=credential,expected_challenge=challenge,expected_rp_id=domain(origin),expected_origin=origin,
                 credential_public_key=decode(passkey["key"]),credential_current_sign_count=passkey["count"],
                 require_user_verification=True)
         except Exception:
@@ -219,13 +220,13 @@ class Accounts:
             self.log("Access removed",user["name"])
             return {"ok":True}
 
-    def handle(self, path, key, token, master, me, body, ua):
+    def handle(self, path, key, token, master, me, body, ua, origin):
         """Return (status, data) for one request."""
         try:
             try: data=json.loads(body or "{}")
             except ValueError: data=None
             if not isinstance(data,dict): raise Refuse("400 Bad Request","Bad request.")
-            if path in PUBLIC: return "200 OK",self.public(path,key,token,data,ua)
+            if path in PUBLIC: return "200 OK",self.public(path,key,token,data,ua,origin)
             if not master and not me: raise Refuse("401 Unauthorized","Confirm it’s you again.")
             return "200 OK",self.manage(path,key,master,me,data)
         except Refuse as refusal:
