@@ -1,4 +1,5 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>MHome Dashboard</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>MHome Dashboard</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#162f40;font:1.55vw -apple-system,Arial,sans-serif;padding:2vw}header,footer,section{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:1.5vw}strong{font-size:2vw}button{background:#12685d;color:white;border:0;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}main{position:relative;overflow:hidden;border-radius:2vw;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:white;padding:3vw;height:23vw}svg{position:absolute;right:0;bottom:0;width:63%}#time{font-size:8vw;letter-spacing:-.45vw;font-weight:600}small{font-size:2vw;letter-spacing:0}section{gap:1vw;margin:1.4vw 0}article{background:white;flex:1;padding:1.5vw;border-radius:1.3vw}b{display:block;margin:1vw 0;font-size:1.8vw}span{font-size:1.3vw;color:#546978}footer{background:#dce8e9;padding:1.4vw;border-radius:1vw;font-variant-numeric:tabular-nums}.night{background:#0b1825;color:white}.night main{background:linear-gradient(145deg,#102339,#415276)}.night article,.night footer{background:#1b3043}.night span{color:#bcd0dd}
 
@@ -26,12 +27,12 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
-#landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #manage,.guest #logout,.guest #start,.guest #lights,.guest section,.guest footer{display:none}.guest main{height:30vw}
+#landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #manage,.guest #logout,.guest #start,.guest #lights,.guest section{display:none}.guest main{height:30vw}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 #netCard{position:relative}#netCard:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night #netCard:after{color:#bcd0dd}#netLink{position:absolute;inset:0;border-radius:inherit;z-index:1}#netLink:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
 </style>
-<header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start">Start display test</button></header>
+<header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
@@ -47,7 +48,7 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
-<div id="rooms"></div></aside><section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
+<div id="rooms"></div></aside><section></section>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -62,33 +63,50 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 const el=id=>document.getElementById(id)
 // Tesla and Fans are hidden until connected. Add [id,title] here to show a card.
 document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'">'+n+'<b>—</b><span>Not connected</span></article>').join('')
-let began=0,last=Date.now(),missing=0,lock,active=false
+let lock,active=false
 function tick(){
- const d=new Date(),h=d.getHours(),s=Math.floor((d-began)/1000)
+ const d=new Date(),h=d.getHours()
  document.body.classList.toggle('night',h>=20||h<6)
  el('hello').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')
  el('time').innerHTML=(h%12||12)+':'+('0'+d.getMinutes()).slice(-2)+' <small>'+(h<12?'AM':'PM')+'</small>'
  el('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
- if(active){
- if(d-last>5000)missing++
- el('gap').textContent=missing+' pauses / exits'
- el('elapsed').textContent='Elapsed '+[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>('0'+x).slice(-2)).join(':')
- el('sound').textContent=el('audio').paused?'Audio paused':'Silent loop on'
- }last=+d
 }
 tick();setInterval(tick,1000)
-async function wake(){try{if(lock&&!lock.released)return;lock=await navigator.wakeLock.request('screen');el('wake').textContent='Wake lock on';lock.onrelease=()=>el('wake').textContent='Wake lock off'}catch(e){el('wake').textContent='Wake lock unavailable'}}
 const wav=new Uint8Array(80044),view=new DataView(wav.buffer)
 wav.fill(128,44)
 for(const [i,t] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])wav.set(new TextEncoder().encode(t),i)
 for(const [i,v] of [[4,80036],[16,16],[20,65537],[24,8000],[28,8000],[32,524289],[40,80000]])view.setUint32(i,v,true)
 el('audio').src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}))
-el('start').onclick=()=>{
-if(!active){active=true;began=last=Date.now()}
-el('audio').play().catch(()=>{});wake()
-if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
-el('start').textContent='Resume / fullscreen';tick()}
-document.onvisibilitychange=()=>{if(active){if(document.hidden)missing++;else wake()}}
+// The Echo browser needs a silent loop and fullscreen as well. Elsewhere that would interrupt music, so use only the wake lock.
+const silk=/Silk\//.test(navigator.userAgent)
+function showAwake(note){
+ const resume=active&&silk&&!document.fullscreenElement
+ el('start').textContent=note||(resume?'Resume full screen':active?'✓ Screen stays on':'Keep screen on')
+ el('start').setAttribute('aria-pressed',active)
+}
+async function wake(){
+ if(!active||document.hidden||(lock&&!lock.released))return
+ try{
+ const fresh=await navigator.wakeLock.request('screen')
+ if(!active){fresh.release();return}
+ lock=fresh
+ }catch(e){if(!silk&&active){active=false;showAwake('Not available here');setTimeout(showAwake,4000)}}
+}
+function stayAwake(){
+ active=true;showAwake();wake()
+ if(silk){
+ el('audio').play().catch(()=>{})
+ if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})
+ }
+}
+function letSleep(){
+ active=false;if(lock)lock.release().catch(()=>{});lock=null;el('audio').pause()
+ if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+ showAwake()
+}
+el('start').onclick=()=>{if(active&&!(silk&&!document.fullscreenElement))letSleep();else stayAwake()}
+document.addEventListener('fullscreenchange',()=>showAwake())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();if(active&&silk)el('audio').play().catch(()=>{})}})
 const storageKey='mhome-reader'
 localStorage.removeItem('mhome-dashboard-key')
 let key=sessionStorage.getItem(storageKey)||localStorage.getItem(storageKey)||''
@@ -239,11 +257,11 @@ function drawInternet(r){
 el('netLink').onclick=e=>{
  if(!active)return
  e.preventDefault()
- const frame=document.createElement('iframe')
+ const frame=document.createElement('iframe');document.body.classList.add('covered')
  frame.id='netFrame';frame.title='Internet';frame.src='./internet.html'
  document.body.appendChild(frame)
 }
-function closeInternet(){const frame=el('netFrame');if(frame)frame.remove()}
+function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered')}
 async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)

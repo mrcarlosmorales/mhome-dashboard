@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#275471">
 <title>Log in · MHome</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:#162f40;font:17px/1.5 -apple-system,Arial,sans-serif;padding:20px}
@@ -7,7 +8,7 @@ main{background:#fff;border-radius:22px;max-width:460px;margin:0 auto;padding:26
 nav{display:flex;background:#e9f0f2;border-radius:14px;padding:4px;margin-bottom:22px}nav button{flex:1;background:none;color:#435665;min-height:44px;border-radius:11px}nav button[aria-selected=true]{background:#fff;color:#162f40;box-shadow:0 1px 4px #0002}
 button{font:600 17px Arial;border:0;border-radius:14px;min-height:50px;cursor:pointer}.go{width:100%;background:#12685d;color:#fff}button:disabled{opacity:.6}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #257de0;outline-offset:2px}
 input[type=text]{width:100%;font:16px Arial;padding:13px;border:1px solid #8fa3ad;border-radius:12px;margin:4px 0 14px}label{display:block}.check{margin:14px 0 0}.small{font-size:15px;color:#435665}#msg{border-radius:12px;padding:12px 14px;margin-bottom:16px;background:#fdeceb;color:#8f1d15}#msg.good{background:#e4f4ee;color:#0d5247}a{color:#12685d}
-</style>
+.app header a,.app .check,.app .check+.small{display:none}</style>
 <body><header><a href="./">‹ MHome</a></header>
 <main><nav role="tablist"><button role="tab" id="tabLogin">Log in</button><button role="tab" id="tabRegister">Register</button></nav>
 <div id="msg" role="status" hidden></div>
@@ -25,7 +26,7 @@ input[type=text]{width:100%;font:16px Arial;padding:13px;border:1px solid #8fa3a
 <script src="./auth.js"></script>
 <script>
 const el=id=>document.getElementById(id)
-let invite='',options=null
+let invite='',options=null,app=''
 function say(text,good){el('msg').textContent=text||'';el('msg').className=good?'good':'';el('msg').hidden=!text}
 function tab(name){for(const [id,on] of [['Login',name==='login'],['Register',name!=='login']])el('tab'+id).setAttribute('aria-selected',on);el('login').hidden=name!=='login';el('register').hidden=name==='login';say('')}
 function step(name){for(const id of ['needInvite','ready','waiting'])el(id).hidden=id!==name}
@@ -33,7 +34,9 @@ async function busy(button,text,run){const old=button.textContent;button.disable
 async function openInvite(){const r=await checkInvite(invite);options=r.options;el('hello').textContent='Hi '+r.name;step('ready')}
 el('tabLogin').onclick=el('toLogin').onclick=()=>tab('login');el('tabRegister').onclick=()=>tab('register')
 el('doLogin').onclick=()=>busy(el('doLogin'),'Checking…',async()=>{
- const r=await usePasskey(false), keep=el('remember').checked?localStorage:sessionStorage
+ const r=await usePasskey(false)
+ if(app){location.href='mhome-dashboard://login#state='+app+'&token='+r.token+'&who='+encodeURIComponent(JSON.stringify({name:r.name,role:r.role}));return}
+ const keep=el('remember').checked?localStorage:sessionStorage
  for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who'])s.removeItem(k)
  keep.setItem('mhome-reader',r.token);keep.setItem('mhome-who',JSON.stringify({name:r.name,role:r.role}));location.href='./'
 })
@@ -48,6 +51,11 @@ el('create').onclick=()=>busy(el('create'),'Waiting for you…',async()=>{
 })
 function arrive(){
  // The invitation travels after the # so it never reaches a web server's logs. Then clear it from the address bar.
+ const fromApp=location.hash.match(/^#app=([0-9a-f]{32})(&register)?$/)
+ if(fromApp){
+ // The iPhone and iPad app opens this page for the passkey, then takes the login back.
+ app=fromApp[1];history.replaceState(null,'',location.pathname);document.body.classList.add('app');tab(fromApp[2]?'register':'login');step('needInvite');return
+ }
  const found=location.hash.match(/^#invite=([0-9a-f]{64})$/)
  if(found){invite=found[1];history.replaceState(null,'',location.pathname);tab('register');step('needInvite');el('needInvite').hidden=true;say('Checking your invitation…',true);openInvite().then(()=>say('')).catch(e=>{step('needInvite');say(e.message)})}
  else{tab(location.hash==='#register'?'register':'login');step('needInvite')}
