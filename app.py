@@ -143,6 +143,67 @@ def handle(env,start):
     if not admin and not permitted(key,token,env.get("HTTP_USER_AGENT","")):
         return reply("401 Unauthorized")
     watts = current()
-    if watts is None:
-        return reply("503 Service Unavailable")
-    return reply("200 OK", {"watts":watts})
+    return reply("200 OK", {"watts":watts,"lights":light_data()})
+
+# Only read the five switches configured in the server environment.
+import hashlib
+import re
+lamp_lock = threading.Lock()
+lamp_cache = []
+lamp_next = token_until = 0
+tuya_token = ""
+status_only = False
+
+def tuya_get(cfg, path, token=""):
+    stamp = str(int(time.time()*1000))
+    signed = cfg["client"] + token + stamp + "GET\n" + hashlib.sha256(b"").hexdigest() + "\n\n" + path
+    headers = {"client_id":cfg["client"],"t":stamp,"sign_method":"HMAC-SHA256",
+               "sign":hmac.digest(cfg["secret"].encode(),signed.encode(),"sha256").hex().upper()}
+    if token: headers["access_token"]=token
+    response = requests.get("https://openapi.tuyaus.com"+path,headers=headers,timeout=5,allow_redirects=False)
+    data = response.json()
+    if not data.get("success"):
+        print("Lighting API", "status" if token else "auth",str(data.get("code"))[:8],flush=True)
+        raise ValueError("Unavailable")
+    return data["result"]
+
+def lamp_state(row):
+    if row.get("online") is False: return None
+    values = {x["code"]:x.get("value") for x in row.get("status",[])}
+    for code in ("switch_led","switch_1","switch","switch_led_1"):
+        if isinstance(values.get(code),bool): return values[code]
+    return None
+
+def light_data():
+    global lamp_next, lamp_cache, tuya_token, token_until, status_only
+    with lamp_lock:
+        now=time.monotonic()
+        if now<lamp_next: return lamp_cache
+        lamp_cache=[]
+        lamp_next=now+135
+        try:
+            cfg=json.loads(os.environ["TUYA_LIGHTS"])
+            lights=cfg["lights"]
+            if len(lights)!=5 or not all(re.fullmatch("[a-zA-Z0-9]{18,26}",i) for i in lights): return []
+            lamp_cache=[dict(name=n,on=None) for n in lights.values()]
+            if now>=token_until:
+                auth=tuya_get(cfg,"/v1.0/token?grant_type=1")
+                tuya_token=auth["access_token"]
+                token_until=now+int(auth["expire_time"])-120
+            ids=",".join(lights)
+            if not status_only:
+                try:
+                    result=tuya_get(cfg,"/v1.0/devices?device_ids="+ids+"&page_no=1&page_size=5",tuya_token)
+                    rows=result["devices"]
+                    if not any(r.get("status") for r in rows): status_only=True
+                except (KeyError,ValueError,TypeError): status_only=True
+            if status_only:
+                rows=tuya_get(cfg,"/v1.0/iot-03/devices/status?device_ids="+ids,tuya_token)
+            states={r["id"]:lamp_state(r) for r in rows if r["id"] in lights}
+            lamp_cache=[dict(name=n,on=states.get(i)) for i,n in lights.items()]
+            print("Light readings",sum(x["on"] is not None for x in lamp_cache),"of 5",flush=True)
+        except Exception as error:
+            print("Light check",type(error).__name__,flush=True)
+            token_until=0
+            lamp_next=now+310
+        return lamp_cache
