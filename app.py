@@ -421,6 +421,12 @@ def read_history(span):
                                ("download_kbps","upload_kbps","avgLatency","packetLoss","uptime")]
     return {"state":"ok","step":step,"points":[points[t] for t in sorted(points)]}
 
+def device_name(row):
+    # UniFi uses the hardware address as the name of a device it can't identify.
+    name=str(row.get("name") or "").strip()
+    if re.fullmatch(r"([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}",name): return "Unnamed device ("+name[-5:]+")"
+    return name[:80] or "Unnamed device"
+
 def read_clients():
     home=find_home()
     local=find_local(home)
@@ -431,10 +437,18 @@ def read_clients():
         if not page["data"]: break
         rows+=page["data"]
         if len(rows)>=total: break
-    # Send names and connection type only. Leave out IP addresses and IDs.
+    gear=local_get(home,"/"+local["site"]+"/devices",{"limit":200})["data"]
+    names={g["id"]:str(g.get("name") or g.get("model") or "")[:80] for g in gear}
+    # Leave out IP addresses, hardware addresses and IDs.
     return {"state":"ok","total":max(total,len(rows)),
-            "list":[{"name":str(r.get("name") or "Unnamed device")[:80],"type":str(r.get("type") or ""),
-                     "since":str(r.get("connectedAt") or "")[:40]} for r in rows]}
+            "list":[{"name":device_name(r),"type":str(r.get("type") or ""),
+                     "via":names.get(r.get("uplinkDeviceId"),""),
+                     "guest":(r.get("access") or {}).get("type")=="GUEST",
+                     "since":str(r.get("connectedAt") or "")[:40]} for r in rows],
+            "gear":[{"name":names[g["id"]] or "UniFi device","model":str(g.get("model") or "")[:60],
+                     "state":str(g.get("state") or "")[:40],
+                     "kind":next((k for k in ("gateway","accessPoint","switching") if k in (g.get("features") or [])),"")}
+                    for g in gear]}
 
 unifi_live = Background("live",read_live,50)
 unifi_clients = Background("devices",read_clients,55)
