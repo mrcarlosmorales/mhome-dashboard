@@ -271,7 +271,7 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-for(const [id,page,name] of [['senseCard','energy','Energy'],['netCard','internet','Internet']]){
+for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
  // In display mode, open over the dashboard so fullscreen and the silent loop keep running.

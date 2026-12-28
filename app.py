@@ -141,7 +141,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -157,7 +157,7 @@ def handle(env,start):
         me=people.owner(key,token) if path in accounts.ADMIN and not master else None
         return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
                                     env.get("HTTP_USER_AGENT",""),site(env)))
-    if path not in ("/sense","/events","/internet","/energy"):
+    if path not in ("/sense","/events","/internet","/energy","/water"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -197,6 +197,7 @@ def handle(env,start):
     if path=="/events":
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""),site(env))
     if path=="/energy": return reply("200 OK",energy_page(env.get("QUERY_STRING","")))
+    if path=="/water": return reply("200 OK",water_page())
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     # Start the UniFi reading first so it runs while Sense and lights are read.
@@ -282,6 +283,7 @@ rheem_cache = None
 rheem_next = 0
 rheem_token = ""
 rheem_busy = False
+rheem_ids = None
 
 class RheemLogin(Exception): pass
 
@@ -306,11 +308,15 @@ def heater_state(row):
     if field("@ENABLED").get("value")==0: status="Off"
     target = field("@SETPOINT").get("value")
     icon = str(row.get("@HOTWATER") or "")
+    alerts = row.get("@ALERTCOUNT")
+    health = [[name,str(field(key).get("status") or "").strip()[:80]] for name,key in (("Tank","@TANK"),("Compressor","@COMBUSTION"))]
     return {"state":"ok",
             "target":target if type(target) in (int,float) else None,
             "mode":status.title(),
             "heating":bool(str(row["@RUNNING"]).strip()) if "@RUNNING" in row else None,
-            "hot":next((level for name,level in TANK_LEVELS if "ic_tank_"+name in icon),None)}
+            "hot":next((level for name,level in TANK_LEVELS if "ic_tank_"+name in icon),None),
+            "alerts":alerts if type(alerts) is int else None,
+            "health":[pair for pair in health if pair[1]]}
 
 def rheem_data():
     # Refresh in the background so a slow Rheem reply never delays Sense or lights.
@@ -327,7 +333,7 @@ def rheem_data():
     return rheem_cache or {"state":"loading"}
 
 def read_rheem(email, password):
-    global rheem_cache, rheem_next, rheem_token, rheem_busy
+    global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids
     now = time.monotonic()
     token, wait = rheem_token, 300
     try:
@@ -341,6 +347,7 @@ def read_rheem(email, password):
         heater=next((e for place in data["results"]["locations"]
                      for e in place.get("equiptments",[]) if e.get("device_type")=="WH"),None)
         result=heater_state(heater) if heater else {"state":"missing"}
+        rheem_ids=(str(heater.get("device_name")),str(heater.get("serial_number"))) if heater else None
         print("Rheem reading",result["state"],flush=True)
     except Exception as error:
         # Wait an hour after a rejected login so retries cannot lock the account.
@@ -353,7 +360,8 @@ def read_rheem(email, password):
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
 
 # Read-only UniFi status through UniFi's official cloud API. Only GET requests are made.
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 UNIFI_API = "https://api.ui.com"
 UNIFI_RANGES = {"24h":("5m",300),"7d":("1h",3600),"30d":("1h",3600)}
 
@@ -385,6 +393,61 @@ class Background:
         self.start()
         if self.busy: self.idle.wait(wait)
         return self.value or {"state":"loading"}
+
+# Rheem's own usage report, one home-time day per request. This action only reads.
+HOME_ZONE = os.getenv("HOME_TIMEZONE","America/New_York")
+water_days = {}
+
+def rheem_day(kind, day, token, ids):
+    start = datetime(day.year,day.month,day.day,0,0,0,999000,ZoneInfo(HOME_ZONE))
+    end = start.replace(hour=23,minute=59,second=59)
+    stamps = [t.isoformat(timespec="milliseconds") for t in (start,end)]
+    if kind=="water": stamps = [t[:23] for t in stamps]
+    data = rheem_post("/code/"+RHEEM_APP+"/dynamicAction",
+                      {"ACTION":"waterheaterUsageReportView","device_name":ids[0],"serial_number":ids[1],
+                       "start_date":stamps[0],"end_date":stamps[1],"usage_type":kind+"Usage"},token)
+    # Rheem answers this way when the heater doesn't report this kind of usage.
+    if not data.get("success"): return None
+    report = data["results"][kind+"_usage"]
+    hours = [0]*24
+    for item in report["data"]:
+        # Each entry is named for the hour it ends: 1 is midnight to 1 AM, and 0 or 24 is the last hour.
+        hours[(int(item["name"])-1)%24] += number(item.get("value")) or 0
+    return {"hours":[round(v,3) for v in hours],"btu":"btu" in str(report.get("message")).lower()}
+
+def read_water():
+    token, ids = rheem_token, rheem_ids
+    if not token or not ids: raise ValueError("Not connected")
+    now = datetime.now(ZoneInfo(HOME_ZONE))
+    days = [now.date()-timedelta(days=n) for n in range(7)]
+    for old in [k for k in water_days if k[1] not in days]: del water_days[old]
+    found, trouble = {}, set()
+    for n,day in enumerate(days):
+        for kind in ("energy","water"):
+            if (kind,day) in water_days: found[kind,day]=water_days[kind,day]; continue
+            if kind in trouble: continue
+            try: found[kind,day]=rheem_day(kind,day,token,ids)
+            except Exception as error:
+                print("Check Rheem",kind,type(error).__name__,flush=True)
+                trouble.add(kind)
+                continue
+            # A finished day stops changing a few hours after midnight, so keep it.
+            if n>1 or (n==1 and now.hour>=3): water_days[kind,day]=found[kind,day]
+    if not found: raise ValueError("Unavailable")
+    def state(kind):
+        if any(v for k,v in found.items() if k[0]==kind): return "ok"
+        return "unavailable" if kind in trouble else "none"
+    hours = lambda kind,day: (found.get((kind,day)) or {}).get("hours")
+    return {"state":"ok","hour":now.hour,"energy":state("energy"),"water":state("water"),
+            "unit":"kBTU" if any(v and v["btu"] for k,v in found.items() if k[0]=="energy") else "kWh",
+            "days":[{"date":day.isoformat(),"energy":hours("energy",day),"water":hours("water",day)} for day in reversed(days)]}
+
+water_usage = Background("Rheem usage",read_water,900)
+
+def water_page():
+    live = rheem_data() or {"state":"off"}
+    if live["state"] in ("ok","offline"): return {"live":live,"usage":water_usage.get(8)}
+    return {"live":live,"usage":{"state":"loading" if live["state"]=="loading" else "unavailable"}}
 
 def unifi_ready():
     return bool(os.getenv("UNIFI_API_KEY"))
