@@ -203,7 +203,7 @@ el('tablebox').ontoggle=()=>{if(el('tablebox').open)table(points())}
 async function load(){
  clearTimeout(timer);theme()
  const id=++run
- if(!token){el('charts').hidden=true;warn('This screen isn’t paired. Go back Home and pair it first.');return}
+ if(!token){el('charts').hidden=true;warn('You’re not logged in. Go back Home to log in.');return}
  const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
  try{
  const res=await fetch(api+'/internet?range='+range,{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
@@ -215,7 +215,7 @@ async function load(){
  const loading=['live','history','devices'].some(k=>data[k]&&data[k].state==='loading')
  timer=setTimeout(load,loading?4000:60000);return
  }
- if(status===401){data=null;for(const n of ['tiles','traffic','delay','devices','rows'])el(n).replaceChildren();el('tools').hidden=el('gearbox').hidden=true;el('peaks').textContent=el('devcount').textContent='';warn('This screen is no longer paired. Go back Home and pair it again.');return}
+ if(status===401){data=null;for(const n of ['tiles','traffic','delay','devices','rows'])el(n).replaceChildren();el('tools').hidden=el('gearbox').hidden=true;el('peaks').textContent=el('devcount').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  el('charts').classList.toggle('dim',!!data)
  if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)

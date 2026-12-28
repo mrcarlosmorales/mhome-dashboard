@@ -25,11 +25,13 @@ section{margin:1vw 0;align-items:stretch}article{padding:1vw 1.4vw}article b{mar
 main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child{grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
+.top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
+#landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #manage,.guest #logout,.guest #start,.guest #lights,.guest section,.guest footer{display:none}.guest main{height:30vw}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 #netCard{position:relative}#netCard:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night #netCard:after{color:#bcd0dd}#netLink{position:absolute;inset:0;border-radius:inherit;z-index:1}#netLink:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}#netCard:after{right:16px;top:8px;font-size:28px}}
 </style>
-<header><strong>⌂ &nbsp; Home</strong><button id="net">Connect Sense</button><a href="./devices.html" style="color:inherit;font-weight:600">Manage devices</a><button id="start">Start display test</button></header>
+<header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start">Start display test</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
@@ -42,6 +44,7 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 <path fill="#ffdb87" d="M260 168h31v42h-31zm96 0h31v42h-31zm-45 20h25v28h-25z"/><circle cx="325" cy="125" r="15" fill="#ffdb87" stroke="#264353" stroke-width="5"/>
 <path fill="#173f42" d="M0 290Q284 226 700 250V290"/></svg>
 <div id="hello"></div><div id="time"></div><div id="date"></div></main>
+<div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
 <div id="rooms"></div></aside><section></section><footer><div id="elapsed">Test idle</div><div id="sound">Audio off</div><div id="wake">Wake lock off</div><div id="gap">No gaps detected</div></footer>
@@ -50,10 +53,9 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
 <strong id="title">Pair this display</strong>
 <p id="note" aria-live="polite"></p>
-<input id="entry" aria-label="Pairing code" autocomplete="off" style="width:100%;font:24px monospace;box-sizing:border-box;padding:12px;border:1px solid #aaa;border-radius:10px">
-<select id="kind" hidden style="font-size:17px;width:100%;padding:10px;margin-top:10px"><option value="">Detect device automatically</option><option value="Echo Show">Echo Show · Until revoked</option><option value="Mac">Mac · 90 days</option><option value="iPhone">iPhone · 90 days</option><option value="Tesla">Tesla · 30 days</option></select><p id="trust"><label><input id="remember" type="checkbox"> Remember this device</label></p>
+<div id="pairfields"><input id="entry" aria-label="Pairing code" autocomplete="off" inputmode="numeric" maxlength="6" style="width:100%;font:24px monospace;box-sizing:border-box;padding:12px;border:1px solid #aaa;border-radius:10px">
+<p id="trust"><label><input id="remember" type="checkbox"> Remember this device</label></p></div>
 <p><button id="submitpair" style="font-size:18px;padding:12px">Pair display</button> <button type="button" id="cancel" style="font-size:18px;padding:12px;background:#435665">Close</button></p>
-<button type="button" id="mode" style="font-size:16px;color:#12685d;background:white;padding:8px">Generate a code on this Mac</button>
 <button type="button" id="forget" style="font-size:16px;background:#923e33;padding:8px">Disconnect</button>
 </form></div>
 <script>
@@ -91,39 +93,40 @@ const storageKey='mhome-reader'
 localStorage.removeItem('mhome-dashboard-key')
 let key=sessionStorage.getItem(storageKey)||localStorage.getItem(storageKey)||''
 const api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
-let admin=false, timer
 const entry=el('entry')
-function openPair(generate){
- el('note').style.font='';clearTimeout(timer);admin=generate;el('trust').hidden=admin;el('kind').hidden=!admin
- el('pairbox').hidden=false;entry.value='';entry.hidden=false
- entry.type=admin?'password':'text';entry.inputMode=admin?'text':'numeric';entry.maxLength=admin?512:6
- el('title').textContent=admin?'Generate a pairing code':'Pair this display'
- el('note').textContent=admin?'Paste DASHBOARD_KEY from Render. It won’t be saved.':'Enter the six digits shown on your Mac.'
- el('mode').textContent=admin?'Enter a code instead':'Generate a code on this Mac'
- el('submitpair').hidden=false;el('submitpair').textContent=admin?'Generate code':'Pair display'
- el('forget').hidden=!key;entry.focus()
+let who=null
+try{who=JSON.parse(sessionStorage.getItem('mhome-who')||localStorage.getItem('mhome-who'))}catch(e){}
+function forget(){stopEvents();key='';who=null;for(const s of [localStorage,sessionStorage])for(const k of [storageKey,'mhome-who'])s.removeItem(k)}
+function guest(on,note){
+ document.body.classList.toggle('guest',on)
+ el('landingNote').textContent=note||'MHome is a private dashboard. Access is by invitation only.'
+ el('logout').hidden=!who;el('manage').hidden=!!who&&who.role!=='owner'
 }
-el('net').onclick=()=>openPair(false)
-el('mode').onclick=()=>openPair(!admin)
+function openPair(){
+ el('pairbox').hidden=false;entry.value=''
+ const on=!!key&&!document.body.classList.contains('guest'), user=on&&who
+ el('title').textContent=user?'Logged in as '+who.name:on?'This display is paired':'Pair this display'
+ el('note').textContent=user?'':'Enter the six digits from the owner’s Manage access page.'
+ el('pairfields').hidden=!!user;el('submitpair').hidden=!!user;el('forget').hidden=!on||!!user
+ if(!user)entry.focus()
+}
+el('net').onclick=el('pairThis').onclick=openPair
 el('cancel').onclick=()=>{entry.value='';el('pairbox').hidden=true;el('note').textContent=''}
-el('forget').onclick=()=>{stopEvents();key='';localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);el('cancel').click();sense()}
+el('forget').onclick=()=>{forget();el('cancel').click();sense()}
+el('logout').onclick=async()=>{
+ const old=key;forget();sense()
+ try{await fetch(api+'/auth/logout',{method:'POST',body:'{}',headers:{Authorization:'Bearer '+old},cache:'no-store'})}catch(e){}
+}
 el('pairform').onsubmit=async e=>{
  e.preventDefault()
- const value=entry.value.trim(),generate=admin
- if(generate?value.length<20:!/^\d{6}$/.test(value)){el('note').textContent=generate?'Paste the full dashboard key.':'Enter six digits.';return}
+ const value=entry.value.trim()
+ if(!/^\d{6}$/.test(value)){el('note').textContent='Enter six digits.';return}
  entry.value='';el('submitpair').disabled=true;el('note').textContent='Connecting…'
  try{
- const res=await fetch(api+(generate?'/code':'/pair'),{method:'POST',body:generate?el('kind').value:'',headers:{Authorization:'Bearer '+value},redirect:'error',cache:'no-store'})
- if(!res.ok){el('note').textContent=generate?'Check your dashboard key.':'Invalid or expired code. Try a new code.';return}
- const data=await res.json()
- if(generate){
- el('kind').hidden=true;entry.hidden=true;el('submitpair').hidden=true
- el('title').textContent='Pairing code • 5 minutes'
- el('note').textContent=data.code;el('note').style.font='bold 32px monospace'
- timer=setTimeout(()=>{el('note').textContent='Code expired'},300000)
- }else{
- localStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey);(el('remember').checked?localStorage:sessionStorage).setItem(storageKey,data.token);stopEvents();key=data.token;el('cancel').click();sense()
- }
+ const res=await fetch(api+'/pair',{method:'POST',body:'',headers:{Authorization:'Bearer '+value},redirect:'error',cache:'no-store'})
+ if(!res.ok){el('note').textContent='Invalid or expired code. Try a new code.';return}
+ const data=await res.json(), keep=el('remember').checked?localStorage:sessionStorage
+ forget();keep.setItem(storageKey,data.token);key=data.token;el('cancel').click();sense()
  }catch(err){el('note').textContent='Connection failed. Please retry.'}
  finally{el('submitpair').disabled=false}
 }
@@ -244,6 +247,7 @@ function closeInternet(){const frame=el('netFrame');if(frame)frame.remove()}
 async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
+ guest(!token)
  if(!token){clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
@@ -269,7 +273,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawSense('—','Pair again')
+ clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun
@@ -283,4 +287,5 @@ async function sense(){
 window.addEventListener('offline',sense)
 window.addEventListener('online',sense)
 sense()
+if(location.hash==='#pair'){history.replaceState(null,'',location.pathname);if(!key)openPair()}
 </script>

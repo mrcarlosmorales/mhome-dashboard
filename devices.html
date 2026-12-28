@@ -1,52 +1,77 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Manage devices · MHome</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Manage access · MHome</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:810px;padding:5vh 5vw;background:#eef4f5;color:#19374a;font:16px/1.5 system-ui}a{color:#12685d;font-weight:600}h1{letter-spacing:-1px;margin:24px 0 8px}p{margin:6px 0 18px}section,form{padding:22px;background:white;border-radius:20px;margin:16px 0}button,input{padding:12px 15px;font:inherit;border-radius:12px;border:1px solid #b5cacc}button{cursor:pointer;color:white;background:#12685d;border:none}input{width:100%;margin:8px 0 16px}article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 0;border-top:1px solid #dde6e6}article button{background:#ffefed;color:#9e342f}small{display:block;color:#4b6371}h2{font-size:20px}#msg{color:#9e342f}#lock{float:right}button:disabled{opacity:.6}
+*{box-sizing:border-box}body{margin:0 auto;max-width:860px;padding:22px 18px 60px;background:#eef4f5;color:#19374a;font:16px/1.5 -apple-system,Arial,sans-serif}a{color:#12685d;font-weight:600}header{display:flex;align-items:center;gap:16px}h1{font-size:27px;margin:0;flex:1}h2{font-size:19px;margin:0 0 4px}
+section{padding:20px;background:#fff;border-radius:20px;margin:16px 0}section.alert{border:2px solid #d98a00}p{margin:4px 0 14px;color:#4b6371}
+button,input,select{font:16px Arial;min-height:46px;border-radius:12px;padding:0 16px}button{cursor:pointer;font-weight:600;color:#fff;background:#12685d;border:0}button.plain{background:#e6eeef;color:#19374a}button.risk{background:#ffefed;color:#9e342f}button:disabled{opacity:.6}input,select{border:1px solid #8fa3ad;width:100%;background:#fff;color:#19374a}:focus-visible{outline:3px solid #257de0;outline-offset:2px}
+.form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.item{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid #dde6e6}.item>div:first-child{flex:1;min-width:210px}.item b{display:block}.item small,.sub{color:#4b6371;font-size:14px}.acts{display:flex;gap:8px;flex-wrap:wrap}.tag{font-size:13px;background:#e4f4ee;color:#0d5247;border-radius:9px;padding:2px 8px;margin-left:8px;font-weight:600}
+.sub{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-left:14px;border-left:3px solid #dde6e6}#msg{background:#fdeceb;color:#8f1d15;border-radius:12px;padding:12px 14px;margin:14px 0}#invite{border:2px solid #12685d}#code{font:700 34px monospace;letter-spacing:4px}summary{cursor:pointer;font-weight:600;min-height:34px}details form{display:flex;gap:10px;margin-top:10px}
+@media(max-width:640px){.form{grid-template-columns:1fr}.acts{width:100%}.acts button{flex:1}}
 </style>
-<a href="./">‹ Home</a><button hidden id="lock">Lock</button>
-<h1>Manage devices</h1>
-<p>Echo Show stays paired until you revoke access. Mac and iPhone access lasts 90 days. Tesla access lasts 30 days.</p>
-<form id="login"><label>Dashboard key<input type="password" id="secret" autocomplete="off" required minlength="20"></label>
-<p>Use DASHBOARD_KEY from <a href="https://dashboard.render.com/" target="_blank" rel="noreferrer">Render</a>. This page locks after five minutes.</p>
-<button>View devices</button></form>
-<div id="msg" role="status"></div>
-<section hidden id="panel"><h2>Paired browsers</h2><p>Previously paired browsers appear when they next connect. Revoking access stops new readings. Data already displayed may remain until the next refresh.</p><div id="list"></div><button id="refresh">Refresh list</button></section>
+<body><header><a href="./">‹ Home</a><h1>Manage access</h1><button class="plain" id="lock" hidden>Lock</button></header>
+<div id="msg" role="alert" hidden></div>
+<section id="gate"><h2>Confirm it’s you</h2><p>Only the owner can add or remove people. This page locks again after 15 minutes.</p><button id="unlock">Continue with Face ID or passkey</button>
+<details style="margin-top:20px"><summary>First-time setup or lost passkey</summary><form id="keyform"><input type="password" id="secret" autocomplete="off" aria-label="Dashboard key" placeholder="DASHBOARD_KEY from Render" minlength="20" required><button>Open</button></form></details></section>
+<div id="panel" hidden>
+<section id="setup" class="alert" hidden><h2>Create the owner’s passkey</h2><p>Do this on your own iPhone or Mac. After that you won’t need the dashboard key day to day.</p><div class="form"><label>Your name<input id="ownerName" maxlength="40" autocomplete="off"></label><span></span><button id="ownerGo">Create my passkey</button></div></section>
+<section id="pendingBox" class="alert" hidden><h2>Waiting for your approval</h2><p>Approve only if you recognize the person and they confirm they just registered.</p><div id="pending"></div></section>
+<section><h2>Invite someone</h2><p>They can’t register without this. The link works once and expires after 48 hours.</p><form class="form" id="add"><label>Name<input id="name" maxlength="40" required autocomplete="off"></label><label>Mobile number<input id="phone" type="tel" autocomplete="off" placeholder="+1 555 123 4567"></label><button>Create invitation</button></form></section>
+<section id="invite" hidden><h2 id="inviteFor"></h2><p id="inviteNote"></p><div class="acts"><button id="text">Text the invitation</button><button class="plain" id="copy">Copy link</button><button class="plain" id="closeInvite">Done</button></div></section>
+<section><h2>People</h2><div id="people"></div></section>
+<section><h2>Screens</h2><p>For the Echo Show and Tesla, which pair with a code. Older pairings for other devices are listed here too.</p><div class="acts"><select id="kind" style="width:auto" aria-label="Screen type"><option>Echo Show</option><option>Tesla</option></select><button id="pair">Get pairing code</button></div><div id="codeBox" hidden style="margin-top:14px"><div id="code"></div><p>On the screen, open the dashboard, choose <b>Pair a display</b> and enter this code within 5 minutes.</p></div><div id="screens" style="margin-top:14px"></div></section>
+<section><h2>Recent activity</h2><div id="log"></div></section></div>
+<script src="./auth.js"></script>
 <script>
-const $=id=>document.getElementById(id)
-let key='',timer
-function lock(){key='';clearTimeout(timer);$('secret').value='';$('panel').hidden=$('lock').hidden=true;$('login').hidden=false;$('list').replaceChildren();$('msg').textContent=''}
-$('lock').onclick=lock
-window.addEventListener('pagehide',lock)
-async function request(path,body=''){
- const r=await fetch('https://mhome-dashboard-mrcarlosmorales.onrender.com/'+path,{method:'POST',body,headers:{Authorization:'Bearer '+key},cache:'no-store',redirect:'error'})
- if(!r.ok)throw Error(r.status===401?'Check your dashboard key.':'Service unavailable. Try again.')
- return r.json()
+const el=id=>document.getElementById(id), make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+let pass='',master=false,timer,link='',number='',codeTimer
+const say=t=>{el('msg').textContent=t||'';el('msg').hidden=!t;if(t)el('msg').scrollIntoView({block:'nearest'})}
+const date=t=>new Date(t*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+function lock(text){pass=link=number='';master=false;clearTimeout(timer);clearTimeout(codeTimer);for(const id of ['people','pending','screens','log'])el(id).replaceChildren();el('code').textContent='';el('secret').value='';el('panel').hidden=el('lock').hidden=el('invite').hidden=el('codeBox').hidden=true;el('gate').hidden=false;say(typeof text==='string'?text:'')}
+el('lock').onclick=lock;window.addEventListener('pagehide',lock)
+async function open(token,isMaster){pass=token;master=isMaster;clearTimeout(timer);timer=setTimeout(()=>lock('Locked after 15 minutes. Confirm it’s you to continue.'),880000);await load()}
+async function busy(button,run){button.disabled=true;say('');try{await run()}catch(e){if(e.status===401&&pass)lock(master?'Check your dashboard key.':e.message);else say(e.message)}finally{button.disabled=false}}
+el('unlock').onclick=()=>busy(el('unlock'),async()=>open((await usePasskey(true)).admin,false))
+el('keyform').onsubmit=e=>{e.preventDefault();const v=el('secret').value.trim();el('secret').value='';busy(e.submitter||el('unlock'),()=>open(v,true))}
+function action(text,cls,run,confirm){
+ const b=make('button',text,cls)
+ b.onclick=()=>{if(confirm&&b.textContent!==confirm){b.textContent=confirm;setTimeout(()=>b.textContent=text,5000);return}busy(b,run)}
+ return b
 }
-const date=t=>new Date(t*1000).toLocaleString()
+function item(title,note,buttons,tag){const r=make('div',undefined,'item'),d=make('div'),b=make('b',title);if(tag)b.append(make('span',tag,'tag'));d.append(b,make('small',note));const a=make('div',undefined,'acts');a.append(...buttons);r.append(d,a);return r}
+function showInvite(r,phone){
+ number=(phone||'').replace(/[^\d+]/g,'');link=new URL('login.html#invite='+r.invite,location.href).href
+ el('inviteFor').textContent='Invitation for '+r.name;el('inviteNote').textContent='Send it from your own phone. It works once, for '+r.hours+' hours, and you’ll approve '+r.name+' before they can see anything.'
+ el('text').textContent=number?'Text the invitation':'Text it (choose a contact)';el('copy').textContent='Copy link';el('invite').hidden=false;el('invite').scrollIntoView({block:'center'})
+}
+el('text').onclick=()=>{location.href='sms:'+number+'?&body='+encodeURIComponent('You’re invited to my MHome dashboard. Open this link to register. It works once and expires in 48 hours: '+link)}
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);el('copy').textContent='Copied'}catch(e){prompt('Copy this link',link)}}
+el('closeInvite').onclick=()=>{link=number='';el('invite').hidden=true}
+el('add').onsubmit=e=>{e.preventDefault();busy(el('add').querySelector('button'),async()=>{const phone=el('phone').value,r=await post('/admin/invite',{name:el('name').value,phone},pass);el('add').reset();await load();showInvite(r,phone)})}
+el('ownerGo').onclick=()=>busy(el('ownerGo'),async()=>{
+ const r=await post('/admin/invite',{name:el('ownerName').value,role:'owner'},pass),o=await checkInvite(r.invite)
+ try{await makePasskey(r.invite,o.options)}catch(e){await post('/admin/remove',{id:r.id},pass);throw e}
+ await load()
+})
+el('pair').onclick=()=>busy(el('pair'),async()=>{const r=await post('/code',el('kind').value,pass);clearTimeout(codeTimer);el('code').textContent=r.code;el('codeBox').hidden=false;codeTimer=setTimeout(()=>{el('code').textContent='Expired'},300000)})
 async function load(){
- const current=key
- try{
- const data=await request('devices')
- if(!key||current!==key)return
- $('msg').textContent='';$('login').hidden=true;$('panel').hidden=$('lock').hidden=false
- $('list').textContent=data.devices.length?'':'No devices have connected yet.'
- for(const d of data.devices.sort((a,b)=>b.created-a.created)){
- const row=document.createElement('article'),text=document.createElement('div'),detail=document.createElement('small')
- const expired=d.expires&&d.expires<=Date.now()/1000
- text.textContent=d.kind+' · '+d.id.slice(0,6)
- detail.textContent='Paired '+date(d.created)+' · '+(d.revoked?'Revoked':expired?'Expired':d.expires?'Expires '+date(d.expires):'Until revoked')
- text.append(detail);row.append(text)
- if(!d.revoked&&!expired){
- const btn=document.createElement('button');btn.textContent='Revoke access'
- btn.onclick=async()=>{
- if(btn.textContent!=='Confirm removal'){btn.textContent='Confirm removal';setTimeout(()=>btn.textContent='Revoke access',6000);return}
- btn.disabled=true
- try{await request('revoke',d.id);if(key)await load()}catch(e){$('msg').textContent='Could not confirm removal. Refresh to check.';btn.disabled=false}
- };row.append(btn)}
- $('list').append(row)
- }
- }catch(e){$('msg').textContent=e.message}
+ const token=pass,[data,more]=await Promise.all([post('/admin/list',{},pass),post('/devices','',pass)])
+ if(token!==pass||!pass)return
+ el('gate').hidden=true;el('panel').hidden=el('lock').hidden=false
+ const now=Date.now()/1000, reload=(path,id)=>async()=>{await post(path,{id},pass);await load()}, name=id=>(data.users.find(u=>u.id===id)||{name:'Removed person'}).name
+ const live=more.devices.filter(d=>!d.revoked&&(!d.expires||d.expires>now))
+ el('setup').hidden=!master||data.passkeys.some(p=>p.approved&&(data.users.find(u=>u.id===p.user)||{}).role==='owner')
+ const waiting=data.passkeys.filter(p=>!p.approved);el('pendingBox').hidden=!waiting.length
+ el('pending').replaceChildren(...waiting.map(p=>item(name(p.user),p.device+' · registered '+date(p.created),[action('Approve','',reload('/admin/approve',p.id)),action('Decline','risk',reload('/admin/forget',p.id))])))
+ el('people').replaceChildren(...(data.users.length?data.users.sort((a,b)=>(b.role==='owner')-(a.role==='owner')||a.name.localeCompare(b.name)).map(u=>{
+ const keys=data.passkeys.filter(p=>p.user===u.id), on=live.filter(d=>d.user===u.id), good=keys.some(p=>p.approved)
+ const state=[good?'Active':keys.length?'Waiting for your approval':u.invited>now?'Invited, not registered yet':'Invitation expired',u.last4?'number ending '+u.last4:'',on.length?'logged in on '+on.length+(on.length===1?' device':' devices'):'',u.invited>now&&keys.length?'extra invitation open':''].filter(Boolean).join(' · ')
+ const acts=[action(keys.length?'Add a device':'New invitation','plain',async()=>{const r=await post('/admin/invite',{id:u.id},pass);await load();showInvite(r,'')})]
+ if(u.role!=='owner'||master)acts.push(action('Remove','risk',reload('/admin/remove',u.id),'Tap again to remove'))
+ const r=item(u.name,state,acts,u.role==='owner'?'Owner':'')
+ for(const p of keys.filter(p=>p.approved)){const s=make('div',undefined,'sub');s.append(make('span','Passkey made on '+p.device+' · '+(p.last?'last login '+date(p.last):'not used yet')),action('Remove passkey','plain',reload('/admin/forget',p.id),'Tap again to remove'));r.append(s)}
+ return r}):[make('p','No one yet.')]))
+ const screens=live.filter(d=>!d.user).sort((a,b)=>b.created-a.created)
+ el('screens').replaceChildren(...(screens.length?screens.map(d=>item(d.kind+' · '+d.id.slice(0,6),'Paired '+date(d.created)+' · '+(d.seen?'last used around '+date(d.seen):'not used since this update')+' · '+(d.expires?'expires '+date(d.expires):'until revoked'),[action('Revoke','risk',async()=>{await post('/revoke',d.id,pass);await load()},'Tap again to revoke')])):[make('p','No screens paired.')]))
+ el('log').replaceChildren(...(data.log.length?data.log.slice(0,25).map(x=>item(x.what+(x.who?' · '+x.who:''),date(x.t),[])):[make('p','Nothing yet.')]))
 }
-$('login').onsubmit=e=>{e.preventDefault();key=$('secret').value.trim();$('secret').value='';clearTimeout(timer);timer=setTimeout(lock,300000);load()}
-$('refresh').onclick=load
-</script>
+</script></body></html>

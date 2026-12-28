@@ -66,9 +66,10 @@ def device_type(ua):
         if keyword in ua: return kind
     return "Other"
 
-def register(key,token,kind,created):
-    days = periods[kind]
+def register(key,token,kind,created,user=None):
+    days = 30 if user else periods[kind]
     data = dict(kind=kind,created=created,expires=created+86400*days if days else 0)
+    if user: data["user"] = user
     db("HSETNX",registry,identifier(key,token),json.dumps(data))
 
 def permitted(key,token,ua):
@@ -83,7 +84,43 @@ def permitted(key,token,ua):
         row = db("HGET",registry,ident)
     if not row: return False
     record = json.loads(row)
-    return not record.get("revoked") and (not record["expires"] or record["expires"]>time.time())
+    if record.get("revoked") or (record["expires"] and record["expires"]<=time.time()): return False
+    note_seen(ident)
+    return True
+
+def reader_token(key):
+    nonce=secrets.token_hex(16)
+    return nonce+sign(key,b"reader:"+nonce.encode())[:32]
+
+last_seen = {}
+def note_seen(ident):
+    # Record use at most once an hour to save database commands.
+    now=time.time()
+    if now-last_seen.get(ident,0)<3600: return
+    last_seen[ident]=now
+    db("HSET","mhome:seen:v1",ident,int(now))
+
+def open_session(key,user,kind):
+    token=reader_token(key)
+    register(key,token.encode(),kind,int(time.time()),user)
+    return token
+
+def close_sessions(user):
+    rows=db("HGETALL",registry)
+    for ident,row in zip(rows[::2],rows[1::2]):
+        record=json.loads(row)
+        if record.get("user")==user and not record.get("revoked"):
+            db("HSET",registry,ident,json.dumps(dict(record,revoked=True)))
+
+def close_session(key,token):
+    # Log out only a genuine login session. Paired displays are removed by the owner.
+    if len(token)!=64 or not hmac.compare_digest(token[32:],sign(key,b"reader:"+token[:32]).encode()[:32]): return
+    ident=identifier(key,token)
+    row=db("HGET",registry,ident)
+    if row and json.loads(row).get("user"): db("HSET",registry,ident,json.dumps(dict(json.loads(row),revoked=True)))
+
+import accounts
+people = accounts.Accounts(lambda *a:db(*a),open_session,close_sessions,close_session,device_type)
 
 def application(env,start):
     try: return handle(env,start)
@@ -100,7 +137,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/code","/pair","/devices","/revoke"):
+    if path not in ("/sense","/events","/internet","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -108,15 +145,26 @@ def handle(env,start):
     if len(key)<20: return reply("503 Service Unavailable")
     header = env.get("HTTP_AUTHORIZATION","").encode()
     token = header[7:] if header.startswith(b"Bearer ") else b""
-    admin = hmac.compare_digest(token,key.encode())
+    master = admin = hmac.compare_digest(token,key.encode())
+    if path in accounts.PATHS:
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        size=int(env.get("CONTENT_LENGTH") or 0)
+        if not 0<=size<=16384: return reply("413 Content Too Large")
+        me=people.owner(key,token) if path in accounts.ADMIN and not master else None
+        return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
+                                    env.get("HTTP_USER_AGENT","")))
     if path not in ("/sense","/events","/internet"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
-        if path!="/pair" and not admin: return reply("401 Unauthorized")
+        if path!="/pair" and not admin:
+            admin=bool(people.owner(key,token))
+            if not admin: return reply("401 Unauthorized")
         arg=env["wsgi.input"].read(min(128,int(env.get("CONTENT_LENGTH") or 0))).decode()
         if path=="/devices":
             rows=db("HGETALL",registry)
             devices=[dict(json.loads(row),id=ident) for ident,row in zip(rows[::2],rows[1::2])]
-            return reply("200 OK",{"devices":devices})
+            seen=db("HGETALL","mhome:seen:v1")
+            seen=dict(zip(seen[::2],seen[1::2]))
+            return reply("200 OK",{"devices":[dict(d,seen=int(seen.get(d["id"],0))) for d in devices]})
         if path=="/revoke":
             row=db("HGET",registry,arg)
             if not row: return reply("404 Not Found")
@@ -134,8 +182,7 @@ def handle(env,start):
                 if hmac.compare_digest(token,pending["code"]):
                     kind=pending["kind"] or device_type(env.get("HTTP_USER_AGENT",""))
                     pending.clear()
-                    nonce=secrets.token_hex(16)
-                    reader=nonce+sign(key,b"reader:"+nonce.encode())[:32]
+                    reader=reader_token(key)
                     register(key,reader.encode(),kind,int(time.time()))
                     return reply("200 OK",{"token":reader})
             return reply("401 Unauthorized")
