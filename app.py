@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -253,7 +253,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -269,17 +269,25 @@ def handle(env,start):
         me=people.owner(key,token) if path in accounts.ADMIN and not master else None
         return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
                                     env.get("HTTP_USER_AGENT",""),site(env)))
+    if path=="/govee":
+        # The page for one Govee light. Anyone who can see the dashboard can use it, as with switching.
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+        size=int(env.get("CONTENT_LENGTH") or 0)
+        if not 0<size<=4096: return reply("413 Content Too Large")
+        try: ask=json.loads(env["wsgi.input"].read(size))
+        except ValueError: ask=None
+        if not isinstance(ask,dict) or not isinstance(ask.get("light"),str): return reply("400 Bad Request")
+        return reply("200 OK",govee_page(ask))
     if path=="/light":
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         # Anyone who can see the dashboard can switch the lights.
         if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
         try: ask=json.loads(env["wsgi.input"].read(min(512,int(env.get("CONTENT_LENGTH") or 0))))
         except ValueError: ask=None
-        look=next((w for w in govee.EXTRAS if type(ask.get(w)) is int),None) if isinstance(ask,dict) and ask.get("via")=="govee" else None
-        if not isinstance(ask,dict) or not look and (type(ask.get("light")) is not int or type(ask.get("on")) is not bool):
+        if not isinstance(ask,dict) or type(ask.get("light")) is not int or type(ask.get("on")) is not bool:
             return reply("400 Bad Request")
-        if look: why=govee_lights.change(ask.get("name"),look,ask[look])
-        elif ask.get("via")=="govee": why=govee_lights.switch(ask.get("name"),ask["on"])
+        if ask.get("via")=="govee": why=govee_lights.switch(ask.get("name"),ask["on"])
         else: why=switch_light(ask["light"],ask.get("name"),ask["on"])
         if not why: announce()
         return reply("200 OK",{"ok":not why,"why":why,"lights":all_lights()})
@@ -977,9 +985,27 @@ lg_live = Background("LG",lg.read,180)
 
 # Govee lights join the others. It decides for itself when a new reading is due.
 import govee
-roof_key = "mhome:roof:v1"
-govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device))
+roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
+govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device),
+                           lambda:json.loads(db("HGET",looks_key,"home") or "{}"),lambda kept:db("HSET",looks_key,"home",json.dumps(kept)))
 govee_live = Background("Govee",govee_lights.read,10)
+
+def govee_page(ask):
+    """Read or change one Govee light for its own page."""
+    if not set_up("govee"): return {"ok":False,"why":"connect"}
+    name,step,why,more=ask["light"],ask.get("step"),None,None
+    state=govee_live.get(8)
+    if step=="options":
+        more=govee_lights.options(name,ask.get("fresh") is True)
+        if not more: why="changed"
+    elif step=="power" and type(ask.get("on")) is bool: why=govee_lights.switch(name,ask["on"])
+    elif step=="apply": why=govee_lights.apply(name,ask.get("look"))
+    elif step=="toggle": why=govee_lights.toggle(name,ask.get("toggle"),ask.get("on"))
+    elif step=="flip": why=govee_lights.flip(name,ask.get("on"))
+    elif step!="look": why="failed"
+    if step in ("power","apply","flip") and why in (None,"partly"): announce()
+    light=next((l for l in govee_lights.list() if l["name"]==name),None)
+    return {"ok":not why,"why":why,"state":state.get("state"),"light":light,"options":more}
 
 def all_lights():
     return lamp_cache+govee_lights.list()

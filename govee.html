@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Light · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--fill:#e7eef1}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--fill:#263a4c}
+*{box-sizing:border-box}[hidden]{display:none!important}html{background:var(--page)}
+body{margin:0 auto;max-width:1180px;padding:18px 22px 120px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px}h1{font-size:26px;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}h2{font-size:18px;margin:0}h3{font-size:15px;margin:18px 0 8px;color:var(--soft)}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none;white-space:nowrap}
+button{font:600 15px -apple-system,Arial,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--grid);background:var(--fill);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}#power[aria-pressed=true]{background:#ffdc70;border-color:#ffdc70;color:#2a2205}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+#layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}#look{position:sticky;top:12px;padding:0;overflow:hidden}
+#scene{background:linear-gradient(#16263d,#3a4468);overflow:hidden}#scene svg{display:block;width:100%}#bar{height:74px;margin:44px 24px;border-radius:14px;background:#26303a}
+#caption{padding:12px 16px 14px}#caption b{display:block}#caption .note{margin:2px 0 0}
+#tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding:3px;scrollbar-width:none}#tabs button{flex:none}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:10px}.dots button,.dots label{aspect-ratio:1;min-height:0;width:100%;max-width:62px;padding:0;border-radius:50%;border:3px solid var(--grid);position:relative;overflow:hidden;cursor:pointer;background:var(--c)}.dots button[aria-pressed=true],.dots label.on{background:var(--c);border-color:var(--ink);box-shadow:0 0 0 3px var(--accent)}.dots .any{background:conic-gradient(red,#ff0,lime,cyan,blue,magenta,red)}.dots .none{background:linear-gradient(45deg,#26303a 46%,#e66 47% 53%,#26303a 54%)!important}
+.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.any:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button i{display:inline-block;width:44px;height:14px;border-radius:7px;margin-right:9px;vertical-align:-2px;border:1px solid #0003}
+#mine{display:flex;flex-wrap:wrap;gap:8px}#mine label{width:46px;height:46px;border-radius:12px;border:2px solid var(--grid);position:relative;overflow:hidden;background:var(--c)}#mine button{min-width:46px}
+#cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(26px,1fr));gap:5px;margin-top:10px}#cells button{min-height:46px;padding:0;border-radius:8px;background:var(--c);border:2px solid var(--grid);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;border-radius:99px;margin:6px 0 0;background:var(--fill);border:1px solid var(--grid)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #9aa;box-shadow:0 1px 5px #0006}#white{background:linear-gradient(90deg,#ffb35c,#fff4e5 55%,#cfe1ff)}
+.line{display:flex;justify-content:space-between;gap:12px;font-weight:600}.line span{color:var(--soft)}
+#find{font:inherit;width:100%;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--grid);background:var(--fill);color:var(--ink)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+#go{position:fixed;left:0;right:0;bottom:0;padding:12px 22px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--grid);display:flex;gap:10px;align-items:center;justify-content:flex-end;z-index:2}#go p{flex:1;margin:0;font-size:14px;color:var(--soft)}#apply{background:#12685d;border-color:#12685d;color:#fff;padding:0 26px}
+.app #go{bottom:104px;left:14px;right:14px;border-radius:20px;border:1px solid var(--grid);padding:10px 14px}body.app{padding-bottom:240px!important}
+@media(max-width:760px){body{padding:12px 14px 130px}#layout{grid-template-columns:minmax(0,1fr);gap:10px}#look{top:0;z-index:1}h1{font-size:21px}#scene svg{width:128%;margin-left:-26%}#go{padding-left:14px;padding-right:14px}#caption{padding:8px 14px 10px}#bar{height:48px;margin:26px 18px}}
+</style>
+<script src="./house.js"></script>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="name">Light</h1><button id="power" type="button" hidden></button></header>
+<div id="alert" role="alert" hidden></div>
+<div id="layout" hidden>
+<div class="card" id="look"><div id="scene" class="night"><svg id="art" viewBox="40 60 660 230" aria-hidden="true"></svg><div id="bar" hidden></div></div><div id="caption" aria-live="polite"><b></b><p class="note"></p></div></div>
+<div>
+<div id="tabs" role="group" aria-label="Kind of look"></div>
+<div class="card" id="panel"></div>
+<div class="card" id="brightbox"><label class="line" for="bright">Brightness <span id="brightnow"></span></label><input id="bright" type="range"></div>
+<div class="card" id="extras"><h2>More</h2><div id="toggles"></div></div>
+</div></div>
+<div id="go" hidden><p id="status" role="status"></p><button id="undo" type="button">Undo</button><button id="apply" type="button">Apply to lights</button></div>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let name='';try{name=decodeURIComponent(location.hash.slice(1))}catch(e){}
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const button=(text,press,on)=>{const b=make('button',text);b.type='button';b.onclick=press;if(on!==undefined)b.setAttribute('aria-pressed',on);return b}
+// lamp is what the lights show. draft is what you're choosing. Nothing in draft reaches the lights until Apply.
+let lamp=null, can=null, draft={}, tab='', busy=false, timer, fails=0, say='', find='', brush=0xff0000, brushLevel=100
+let mine=[0xff0000,0x00c832], pattern='turns'
+const colors=[['Red',0xff0000],['Orange',0xff6a00],['Yellow',0xffd000],['Green',0x00ff00],['Teal',0x00ffb0],['Light blue',0x00b7ff],['Blue',0x0000ff],['Purple',0x8000ff],['Magenta',0xff00ff],['Pink',0xff4f9a],['White',0xffffff]]
+const sets=[['Christmas',[0xff0000,0x00c832]],['Candy cane',[0xff0000,0xffffff]],['4th of July',[0xff0000,0xffffff,0x0022ff]],['Halloween',[0xff6a00,0x7a00ff]],['Valentine',[0xff0033,0xff6fa8]],['St. Patrick',[0x00c832,0xffffff]],['Easter',[0xff8ac8,0xfff08a,0x8ae0ff,0xb8f28a]],['Autumn',[0xff6a00,0xffb000,0xc02000]],['Ocean',[0x0044ff,0x00b7ff,0x00ffd5]],['Rainbow',[0xff0000,0xff6a00,0xffd000,0x00ff00,0x00b7ff,0x0000ff,0x8000ff]]]
+const patterns=[['turns','One by one'],['pairs','In pairs'],['blocks','Big blocks'],['blend','Fade across']]
+const groups={scenes:'Scenes',diy:'Your DIY effects',snapshots:'Your snapshots',night:'Night light',preset:'Presets',input:'Input'}
+if(window.house)house.fill(el('art'))
+// In the iPhone and iPad app, a bar floats over the bottom of the page. Keep Apply above it.
+try{if(parent!==window&&parent.document.body.classList.contains('app'))document.body.classList.add('app')}catch(e){}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+async function post(step,more={}){
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),60000)
+ try{
+ const res=await fetch(api+'/govee',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({light:name,step,...more}),cache:'no-store',redirect:'error',signal:ctrl.signal})
+ return {status:res.status,data:res.ok?await res.json():null}
+ }catch(e){return {status:0,data:null}}finally{clearTimeout(limit)}
+}
+const problems={changed:'This light changed. Go back Home and open it again.',offline:'This light is offline.',busy:'Too many changes. Wait a minute, then try again.',partly:'Only part of the change got through. Tap Apply again.',failed:'Couldn’t change the lights. Try again.',connect:'Govee isn’t connected. The owner can connect it in Settings.'}
+// How a list of colors is laid along the sections.
+function lay(list,how,n){
+ const mix=(a,b,t)=>[16,8,0].reduce((v,s)=>v|Math.round((a>>s&255)+((b>>s&255)-(a>>s&255))*t)<<s,0)
+ return Array.from({length:n},(_,i)=>{
+ if(how==='pairs')return list[Math.floor(i/2)%list.length]
+ if(how==='blocks')return list[Math.floor(i*list.length/n)]
+ if(how==='blend'&&list.length>1){
+ // At most eight steps, because each different color is a separate request to Govee.
+ const steps=Math.min(8,n), p=Math.floor(i*steps/n)/(steps-1)*(list.length-1), k=Math.min(list.length-2,Math.floor(p));return mix(list[k],list[k+1],p-k)
+ }
+ return list[i%list.length]
+ })
+}
+const count=()=>can.sections?can.sections.count:0
+// The light as it would look with the choices made so far.
+function preview(){
+ const look={...lamp.look,...(draft.bright!==undefined?{bright:draft.bright}:{})}
+ let effect=lamp.effect
+ if(draft.kind==='color'){effect=null;look.color=draft.color;delete look.kelvin}
+ else if(draft.kind==='kelvin'){effect=null;look.kelvin=draft.kelvin;delete look.color}
+ else if(draft.kind)effect=draft
+ return {...lamp,on:lamp.on===true||dirty(),look,effect}
+}
+const dirty=()=>draft.kind!==undefined||draft.bright!==undefined
+function choose(change){
+ const bright=change.bright!==undefined?change.bright:draft.bright
+ draft=change.kind?{...change}:{...draft,...change}
+ if(bright!==undefined)draft.bright=bright;else delete draft.bright
+ say='';drawPanel();drawLook()
+}
+function drawLook(){
+ const next=preview(), seen=window.house?house.shows(next):{colors:[]}
+ el('art').style.display=lamp.roof?'':'none';el('bar').hidden=lamp.roof
+ if(window.house){if(lamp.roof)house.light(el('art'),next);el('bar').style.background=next.on?house.strip(next)||'#fff1de':'#26303a';el('bar').style.opacity=next.on?.45+.55*(next.look.bright||100)/100:1}
+ el('caption').children[0].textContent=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
+ const known=window.house&&house.says(next)
+ el('caption').children[1].textContent=(known&&(!dirty()||next.effect)?known+'. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':dirty()?'Your lights haven’t changed yet.':lamp.roof?'As last reported by Govee or set here.':'To see a light on the house, the owner can pick it in Settings, under Govee.')
+ el('go').hidden=!dirty()&&!say
+ el('apply').hidden=el('undo').hidden=!dirty();el('apply').disabled=el('undo').disabled=busy||lamp.on===null
+ el('apply').textContent=busy?'Applying…':lamp.on===false?'Turn on and apply':'Apply to lights'
+ el('status').textContent=say||(dirty()?'Not applied yet':'')
+}
+const hex=n=>'#'+n.toString(16).padStart(6,'0')
+function anyColor(value,label,pick){
+ const box=make('label',undefined,'any'), input=make('input');input.type='color';input.value=hex(value);input.setAttribute('aria-label',label);input.onchange=()=>pick(parseInt(input.value.slice(1),16));box.append(input);return box
+}
+function dots(now,pick,none){
+ const box=make('div',undefined,'dots')
+ for(const [label,c] of colors){const b=button('',()=>pick(c),c===now);b.style.setProperty('--c',hex(c));b.setAttribute('aria-label',label);b.title=label;box.append(b)}
+ const any=anyColor(now===undefined?0xff0000:now,'Any color',pick);if(now!==undefined&&now!==0&&!colors.some(([,c])=>c===now)){any.classList.add('on');any.style.background=hex(now)}
+ any.title='Any color';box.append(any)
+ if(none){const b=button('',()=>pick(0),now===0);b.className='none';b.setAttribute('aria-label','Off');b.title='Off';box.append(b)}
+ return box
+}
+function slider(id,label,range,value,change,suffix='%'){
+ const wrap=make('div'), top=make('label',label+' ','line'), now=make('span',value+suffix), input=make('input');top.htmlFor=input.id=id;top.append(now);input.type='range';input.min=range[0];input.max=range[1];input.value=value
+ input.oninput=()=>{now.textContent=input.value+suffix};input.onchange=()=>change(+input.value);wrap.style.marginTop='16px';wrap.append(top,input);return wrap
+}
+const shown=kind=>draft.kind?draft.kind===kind?draft:null:lamp.effect&&lamp.effect.kind===kind?lamp.effect:null
+const panels={
+ color(box){box.append(make('h2','One color'));const d=dots(draft.kind==='color'?draft.color:draft.kind||lamp.effect?undefined:lamp.look.color,c=>choose({kind:'color',color:c}));d.style.marginTop='14px';box.append(d)},
+ white(box){
+ const now=draft.kind==='kelvin'?draft.kelvin:lamp.look.kelvin||can.can.kelvin[0]
+ box.append(make('h2','White'));const s=slider('white','Warm to cool',can.can.kelvin,now,v=>choose({kind:'kelvin',kelvin:v}),'K');box.append(s)
+ },
+ many(box){
+ const n=count(), now=shown('sections'), cells=now?now.colors:Array(n).fill(lamp.look.color||0xffffff), use=(list,how)=>{mine=[...list];pattern=how;choose({kind:'sections',colors:lay(mine,pattern,n)})}
+ box.append(make('h2','Multiple colors'),make('h3','Ready-made'))
+ const ready=make('div',undefined,'chips')
+ for(const [label,list] of sets){const b=button(label,()=>use(list,pattern),!!now&&list.join()===mine.join()&&lay(list,pattern,n).join()===cells.join()), i=make('i');i.style.background='linear-gradient(90deg,'+list.map((c,k)=>hex(c)+' '+100*k/list.length+'% '+100*(k+1)/list.length+'%').join(',')+')';b.prepend(i);ready.append(b)}
+ box.append(ready,make('h3','Your colors, up to 8'))
+ const own=make('div');own.id='mine'
+ mine.forEach((c,k)=>{const l=anyColor(c,'Color '+(k+1),v=>use(mine.map((x,j)=>j===k?v:x),pattern));l.style.setProperty('--c',hex(c));own.append(l)})
+ const more=button('+',()=>use([...mine,colors[mine.length*3%colors.length][1]],pattern)), less=button('−',()=>use(mine.slice(0,-1),pattern));more.setAttribute('aria-label','Add a color');less.setAttribute('aria-label','Remove the last color');more.disabled=mine.length>7;less.disabled=mine.length<2
+ own.append(more,less);box.append(own,make('h3','How to lay them out'))
+ const how=make('div',undefined,'chips');for(const [id,label] of patterns)how.append(button(label,()=>use(mine,id),!!now&&id===pattern));box.append(how)
+ box.append(make('h3','Paint by section'),make('p','Pick a color, then tap the sections to paint.','note'))
+ const paint=dots(brush,c=>{brush=c;drawPanel()},true);paint.style.marginTop='10px';box.append(paint)
+ if(can.sections.levels)box.append(slider('brush','Brightness for painted sections',can.sections.levels,Math.min(brushLevel,can.sections.levels[1]),v=>{brushLevel=v}))
+ const row=make('div');row.id='cells'
+ cells.forEach((c,k)=>{const b=button(String(k+1),()=>{
+ const next=[...cells], levels=now&&now.levels?[...now.levels]:Array(n).fill(can.sections.levels?can.sections.levels[1]:100);next[k]=brush;levels[k]=brushLevel
+ choose({kind:'sections',colors:next,...(can.sections.levels&&levels.some(v=>v!==levels[0]||v!==can.sections.levels[1])?{levels}:{})})
+ });b.style.setProperty('--c',hex(c));b.setAttribute('aria-label','Section '+(k+1)+', '+hex(c));row.append(b)});box.append(row)
+ if(lamp.roof){const f=button(lamp.flip?'On':'Off',()=>quick('flip',{on:!lamp.flip}),lamp.flip), l=make('div',undefined,'switch');f.setAttribute('aria-label','Section 1 is on the right side of the house');l.append(make('span','Section 1 is on the right side of the house'),f);box.append(l)}
+ },
+ scenes(box){
+ const now=shown('effect'), top=make('div',undefined,'line'), again=button('Refresh',()=>load(true));top.append(make('h2','Animations'),again);box.append(top)
+ const input=make('input');input.id='find';input.type='search';input.placeholder='Search';input.setAttribute('aria-label','Search animations');input.value=find;input.style.marginTop='10px';box.append(input)
+ const lists=make('div');box.append(lists)
+ const draw=()=>{
+ lists.replaceChildren();let any=false
+ for(const g of can.groups){
+ const rows=g.names.map((label,index)=>({label,index})).filter(x=>x.label.toLowerCase().includes(find.trim().toLowerCase()));if(!rows.length)continue
+ any=true;const chips=make('div',undefined,'chips')
+ for(const {label,index} of rows)chips.append(button(label,()=>choose({kind:'effect',group:g.id,index,name:label}),!!now&&now.group===g.id&&now.name===label&&(now.index===undefined||now.index===index)))
+ lists.append(make('h3',groups[g.id]||g.id),chips)
+ }
+ if(!any)lists.append(make('p',find?'Nothing matches.':'Govee didn’t list any animations.','note'))
+ if(can.missing)lists.append(make('p','Some lists couldn’t be loaded. Tap Refresh in a minute.','note'))
+ lists.append(make('p','To make your own moving effect, build it in the Govee Home app under DIY. It then appears here after Refresh.','note'))
+ }
+ input.oninput=()=>{find=input.value;draw()};draw()
+ },
+ music(box){
+ const m=can.music, now=shown('music')||{sensitivity:Math.round((m.range[0]+m.range[1])/2),auto:m.auto,color:0xff0000}, index=m.names.indexOf(now.name)
+ const set=change=>{const next={kind:'music',index:index<0?0:index,name:m.names[index<0?0:index],sensitivity:now.sensitivity,auto:now.auto,color:now.color,...change};choose(next)}
+ box.append(make('h2','Move with music'),make('p','Uses the microphone on the light’s own controller.','note'))
+ const chips=make('div',undefined,'chips');chips.style.marginTop='12px';m.names.forEach((label,i)=>chips.append(button(label,()=>set({index:i,name:label}),label===now.name)));box.append(chips)
+ box.append(slider('sense','Sensitivity',m.range,now.sensitivity,v=>set({sensitivity:v})))
+ if(m.auto){const l=make('div',undefined,'switch'), b=button(now.auto?'On':'Off',()=>set({auto:!now.auto}),now.auto);b.setAttribute('aria-label','Pick colors automatically');l.append(make('span','Pick colors automatically'),b);box.append(l)}
+ if(!m.auto||!now.auto){box.append(make('h3','Color'),dots(now.color,c=>set({color:c})))}
+ }
+}
+function tabs(){return [['color','Color',can.can.color],['white','White',can.can.kelvin],['many','Multiple colors',can.sections],['scenes','Animations',can.groups.length||can.missing],['music','Music',can.music]].filter(t=>t[2])}
+function drawPanel(){
+ const list=tabs();if(!list.some(t=>t[0]===tab)){const kind=lamp.effect?{sections:'many',effect:'scenes',music:'music'}[lamp.effect.kind]:lamp.look.kelvin?'white':'color';tab=list.some(t=>t[0]===kind)?kind:list.length?list[0][0]:''}
+ const spot=document.activeElement, label=spot&&el('layout').contains(spot)&&(spot.id||spot.getAttribute('aria-label')||spot.textContent)
+ el('tabs').replaceChildren(...list.map(([id,text])=>button(text,()=>{tab=id;drawPanel()},id===tab)))
+ el('panel').hidden=!tab;el('panel').replaceChildren();if(tab)panels[tab](el('panel'))
+ const span=can.can.bright;el('brightbox').hidden=!span
+ if(span){const v=draft.bright!==undefined?draft.bright:lamp.look.bright||span[1];el('bright').min=span[0];el('bright').max=span[1];el('bright').value=v;el('brightnow').textContent=v+'%'}
+ el('extras').hidden=!can.toggles.length
+ el('toggles').replaceChildren(...can.toggles.map(t=>{const l=make('div',undefined,'switch'), b=button(t.on===true?'On':t.on===false?'Off':'Turn on',()=>quick('toggle',{toggle:t.name,on:t.on!==true},()=>{t.on=t.on!==true}),t.on===true);b.disabled=busy||lamp.on!==true;b.setAttribute('aria-label',t.says);l.append(make('span',t.says),b);return l}))
+ el('power').hidden=false;el('power').disabled=busy||lamp.on===null;el('power').textContent=lamp.on===true?'On':lamp.on===false?'Off':'Offline';el('power').setAttribute('aria-pressed',lamp.on===true);el('power').setAttribute('aria-label','Power')
+ if(label&&!document.activeElement.closest('#layout')){const back=[...el('layout').querySelectorAll('button,input')].find(n=>(n.id||n.getAttribute('aria-label')||n.textContent)===label);if(back)back.focus({preventScroll:true})}
+}
+function draw(){el('layout').hidden=false;drawPanel();drawLook()}
+el('bright').oninput=()=>{el('brightnow').textContent=el('bright').value+'%'}
+el('bright').onchange=()=>choose({bright:+el('bright').value})
+el('undo').onclick=()=>{draft={};say='';draw()}
+el('power').onclick=()=>quick('power',{on:lamp.on!==true})
+// Power and the small switches act right away.
+async function quick(step,more,done){
+ if(busy)return
+ busy=true;say='';draw()
+ const r=await post(step,more);busy=false
+ if(r.data&&r.data.light)lamp=r.data.light
+ if(r.data&&r.data.ok){if(done)done()}else say=r.data&&problems[r.data.why]||problems.failed
+ draw()
+}
+el('apply').onclick=async()=>{
+ if(busy||!dirty())return
+ const look={...draft};busy=true;say='Sending to your lights…';draw()
+ const r=await post('apply',{look});busy=false
+ if(r.data&&r.data.light)lamp=r.data.light
+ if(r.data&&r.data.ok){draft={};say='Applied';setTimeout(()=>{if(say==='Applied'){say='';drawLook()}},3500)}
+ else say=r.data&&problems[r.data.why]||problems.failed
+ draw()
+}
+async function load(fresh){
+ clearTimeout(timer)
+ document.documentElement.classList.toggle('night',(h=>h>=20||h<6)(new Date().getHours()))
+ if(!token){warn('You’re not logged in. Go back Home to log in.');return}
+ if(!name){warn('Go back Home and tap one of your Govee lights.');return}
+ el('name').textContent=name;document.title=name+' · MHome'
+ if(busy){timer=setTimeout(load,5000);return}
+ const asked=!can||fresh===true, r=await post(asked?'options':'look',fresh===true?{fresh:true}:{})
+ if(r.status===401){el('layout').hidden=el('go').hidden=true;warn('Your access has ended. Go back Home to log in again.');return}
+ if(r.status===404){warn('This page needs the newest version of the service. In Render, choose Manual Deploy, then Deploy latest commit.');return}
+ if(r.data&&r.data.light&&(can||r.data.options)&&!busy){
+ fails=0;const before=JSON.stringify(lamp);lamp=r.data.light;if(r.data.options)can=r.data.options
+ warn(lamp.on===null?'This light is offline, so changes can’t be sent.':'')
+ // Leave the page alone while nothing changed, so a list or slider in use isn't redrawn.
+ if(asked||JSON.stringify(lamp)!==before)draw()
+ }else if(!busy&&(++fails>1||r.data))warn(r.data&&r.data.state!=='loading'?problems[r.data.why]||'Govee isn’t responding. Trying again.':'Can’t reach the dashboard service. Retrying…')
+ timer=setTimeout(load,can?20000:4000)
+}
+window.addEventListener('hashchange',()=>location.reload())
+load()
+</script>
+</body></html>

@@ -51,7 +51,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.6.0'
+const version='1.7.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -129,7 +129,7 @@ const kinds={
  sense:{icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
  rheem:{icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
  ecobee:{icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
- govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change color and brightness',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
+ govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change colors and effects',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  lg:{icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
  lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'View only',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
@@ -223,7 +223,7 @@ function loginSetup(box,id,k,s){
  steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))}
  box.append(steps)
  const pat=field('loginEmail',keyed[id],{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
- box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights, turn them on or off, and change their color and brightness.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
+ box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights, turn them on or off, and change their colors and effects.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
  go.textContent='Connect'
  form.onsubmit=e=>{e.preventDefault();const body={step:'login',token:pat.value};pat.value='';sendLogin(id,body,form)}
  form.append(go,stop);box.append(form)
