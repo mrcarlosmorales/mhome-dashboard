@@ -37,19 +37,33 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
 @media(max-width:760px) and (orientation:portrait){#net{width:46px;height:46px}#net svg{width:26px;height:26px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
+main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak{fill:#4f8f4a}main .bush{fill:#356f47}main .grass{fill:#6f9a58}main .fence{fill:#f3f1ea}main .rail{stroke:#cfcdc4;stroke-width:1.5;fill:none}main .wall{fill:#e3d6c8}main .wall2{fill:#cfc1b2}main .roof{fill:#46525d}main .trim{fill:#262f37}main .shade{fill:#8f8377}main .door{fill:#f1ece4}main .shut{fill:#20262c}main .win{fill:#a9cbd8}main .lamp{fill:#e9dfc4}main .drive{fill:#c9c4ba}main .walk{fill:#c79f86}
+.night main .far{fill:#2c4a55}.night main .pine{fill:#1d4640}.night main .palm{fill:#275240}.night main .oak{fill:#2a5642}.night main .bush{fill:#214a3d}.night main .grass{fill:#2c5244}.night main .fence{fill:#a9b2bb}.night main .rail{stroke:#8893a0}.night main .wall{fill:#b9ab9d}.night main .wall2{fill:#94897f}.night main .roof{fill:#26323e}.night main .trim{fill:#141c24}.night main .shade{fill:#6b5a45}.night main .door{fill:#c4bdb3}.night main .win{fill:#ffd874}.night main .lamp{fill:#ffe28a;filter:drop-shadow(0 0 6px #ffcf5a)}.night main .drive{fill:#77797c}.night main .walk{fill:#8a7365}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false" hidden>Keep screen on</button><a id="net" href="./settings.html" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
-<circle cx="527" cy="82" r="44" fill="#fff2c9"/>
-<path fill="#628d90" d="M0 290L212 131 307 196 446 109 563 189 700 78V290"/>
-<path fill="#316361" d="M0 290Q230 181 700 199V290"/>
-<g fill="#17474a" id="tree"><path d="M105 260l38-78h-22l33-72 33 72h-21l38 78Z"/></g><use href="#tree" x="473" y="-32"/><use href="#tree" x="420"/>
-<path fill="#f4dfbf" d="M232 254V142L325 61 418 142V254Z"/><path fill="#cfab91" d="M418 254V142L325 61H455L545 142V254"/>
-<path fill="#21384a" d="M209 149L325 44H457L567 149H411L325 70 235 149Z"/>
-<path fill="#244352" d="M256 164h39v50h-39zm96 0h39v50h-39zm-46 19h35v71h-35zm135-15h80v86h-80z"/>
-<path fill="#ffdb87" d="M260 168h31v42h-31zm96 0h31v42h-31zm-45 20h25v28h-25z"/><circle cx="325" cy="125" r="15" fill="#ffdb87" stroke="#264353" stroke-width="5"/>
-<path fill="#173f42" d="M0 290Q284 226 700 250V290"/></svg>
+<circle cx="612" cy="78" r="24" fill="#ffefbd"/>
+<path class="far" d="M0 290Q60 215 150 205Q190 160 250 172Q300 130 365 150Q430 118 490 146Q560 118 615 150Q665 140 700 165V290z"/>
+<path d="M163 246l3-128h9l4 128z" fill="#6d5a48"/>
+<g class="pine"><ellipse cx="170" cy="92" rx="42" ry="20"/><ellipse cx="146" cy="118" rx="36" ry="17"/><ellipse cx="196" cy="122" rx="36" ry="17"/><ellipse cx="172" cy="142" rx="30" ry="12"/></g>
+<path d="M601 240Q605 192.0 602 144h5Q609 192.0 608 240z" fill="#8a7355"/><g class="palm" transform="translate(604 144) scale(1)"><path d="M0 0Q-16 -16 -34 2Q-13 -9 0 0"/><path d="M0 0Q16 -16 34 2Q13 -9 0 0"/><path d="M0 0Q-12 -24 -26 -18Q-10 -17 0 0"/><path d="M0 0Q12 -24 26 -18Q10 -17 0 0"/><path d="M0 0Q-10 -4 -24 16Q-8 3 0 0"/><path d="M0 0Q10 -4 24 16Q8 3 0 0"/><path d="M0 0Q0 -20 4 -32Q0 -13 0 0"/></g><path d="M637 242Q641 211.0 638 180h5Q645 211.0 644 242z" fill="#8a7355"/><g class="palm" transform="translate(640 180) scale(0.85)"><path d="M0 0Q-16 -16 -34 2Q-13 -9 0 0"/><path d="M0 0Q16 -16 34 2Q13 -9 0 0"/><path d="M0 0Q-12 -24 -26 -18Q-10 -17 0 0"/><path d="M0 0Q12 -24 26 -18Q10 -17 0 0"/><path d="M0 0Q-10 -4 -24 16Q-8 3 0 0"/><path d="M0 0Q10 -4 24 16Q8 3 0 0"/><path d="M0 0Q0 -20 4 -32Q0 -13 0 0"/></g>
+<path class="grass" d="M40 290Q200 236 420 238T700 236V290z"/>
+<path class="fence" d="M128 206H204V244H128z"/><path class="rail" d="M128 206v38M150 206v38M172 206v38M194 206v38M128 210H204"/><path class="fence" d="M590 206H700V240H590z"/><path class="rail" d="M590 206v34M612 206v34M634 206v34M656 206v34M678 206v34M700 206v34M590 210H700"/>
+<path d="M420 96h20v36h-20z" fill="#cdbfb0"/><path d="M416 92h28v7h-28z" fill="#39444e"/>
+<path class="wall2" d="M360 170H590V238H360z"/>
+<path class="roof" d="M246 112H572L608 182H226z"/>
+<path class="shade" d="M372 182h90v56h-90z"/>
+<path d="M398 192h26v46h-26z" fill="#6b3f2f"/><circle cx="419" cy="217" r="1.8" fill="#e8c77a"/><circle class="lamp" cx="438" cy="202" r="4"/>
+<path class="wall" d="M456 184L523 144L590 184V239H456z"/><path class="trim" d="M446 188L523 139L600 188L596 194L523 148L450 194z"/>
+<g><path d="M484 196h10v28h-10zM552 196h10v28h-10zM521 196h4v28h-4z" class="shut"/><path class="win" d="M497 196h22v28h-22zM527 196h22v28h-22z"/><path d="M497 210h22M527 210h22M508 196v28M538 196v28" stroke="#fff" stroke-width="1.8"/><path d="M497 196h22v28h-22zM527 196h22v28h-22z" fill="none" stroke="#fff" stroke-width="2.4"/></g>
+<path class="wall" d="M206 190L290 136L374 190V248H206z"/><path class="trim" d="M194 194L290 130L386 194L381 201L290 140L199 201z"/>
+<path class="door" d="M232 200H348V248H232z"/><path d="M232 212h116M232 224h116M232 236h116M261 200v48M290 200v48M319 200v48" stroke="#b5aa9d" stroke-width="1.4"/>
+<path class="lamp" d="M218 203h6v9h-6zM356 203h6v9h-6z"/>
+<path class="drive" d="M228 248H352L372 290H176z"/><path class="walk" d="M398 238H424Q424 262 392 268L364 273L359 261L384 258Q399 254 398 238z"/>
+<g class="bush"><circle cx="470" cy="236" r="9"/><circle cx="486" cy="238" r="8"/><circle cx="560" cy="238" r="8"/><circle cx="576" cy="236" r="9"/></g>
+<path d="M664 262l3-74h9l5 74z" fill="#6d5a48"/><g class="oak"><circle cx="672" cy="150" r="34"/><circle cx="642" cy="172" r="24"/><circle cx="700" cy="176" r="28"/><circle cx="668" cy="190" r="24"/></g>
+</svg>
 <div id="hello"></div><div id="time"></div><div id="date"></div></main>
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
