@@ -33,12 +33,12 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 .temp{min-width:0}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
-#net{background:#12685d;color:#fff;text-decoration:none;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}#net:focus-visible{outline:3px solid #7fd1c4;outline-offset:2px}#net.attn:before{content:"⚠ "}
+#net{position:relative;flex:none;display:grid;place-items:center;width:4.4vw;height:4.4vw;border-radius:50%;color:inherit;border:1px solid currentColor}#net svg{position:static;width:2.5vw;height:2.5vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:0;width:26%;height:26%;border-radius:50%;background:#d92d20}.app #net{display:none}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#net{font-size:15px;padding:12px 18px;border-radius:22px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}section:has(#fansCard[hidden]) #netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
+@media(max-width:760px) and (orientation:portrait){#net{width:46px;height:46px}#net svg{width:26px;height:26px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
 </style>
-<header><strong>⌂ &nbsp; Home</strong><a id="net" href="./settings.html">Settings</a><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
+<header><strong>⌂ &nbsp; Home</strong><a id="manage" class="top" href="./devices.html" hidden>Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button><a id="net" href="./settings.html" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
@@ -54,7 +54,7 @@ article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;f
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
-<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><section></section>
+<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><section id="cards"></section>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -123,7 +123,7 @@ function forget(){stopEvents();key='';who=null;for(const s of [localStorage,sess
 function guest(on,note){
  document.body.classList.toggle('guest',on)
  el('landingNote').textContent=note||'MHome is a private dashboard. Access is by invitation only.'
- el('logout').hidden=!who;el('manage').hidden=!!who&&who.role!=='owner'
+ el('logout').hidden=!who;el('manage').hidden=!who||who.role!=='owner';tellApp()
 }
 function openPair(){
  el('pairbox').hidden=false;entry.value=''
@@ -151,6 +151,25 @@ el('pairform').onsubmit=async e=>{
  }catch(err){el('note').textContent='Connection failed. Please retry.'}
  finally{el('submitpair').disabled=false}
 }
+// The order of the tiles is kept on this screen only. Settings changes it. Anything new goes last.
+let layout={}, tempList=null
+function readLayout(){try{layout=JSON.parse(localStorage.getItem('mhome-layout'))||{}}catch(e){layout={}}}
+function arranged(list,order,name){
+ const at=x=>{const i=Array.isArray(order)?order.indexOf(name(x)):-1;return i<0?1e3:i}
+ return [...list].sort((a,b)=>at(a)-at(b))
+}
+function placeCards(){
+ const cards=el('cards'), tiles=arranged(['senseCard','rheemCard','fansCard','netCard'],layout.cards,x=>x).map(el)
+ if(tiles.some((t,i)=>cards.children[i]!==t))cards.append(...tiles)
+ const shown=tiles.filter(t=>!t.hidden)
+ for(const t of tiles)t.classList.toggle('wide',shown.length%2===1&&t===shown[shown.length-1])
+}
+function applyLayout(){
+ readLayout()
+ let last=el('landing')
+ for(const id of arranged(['lights','temps','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
+ placeCards();drawLights(lampList);drawTemps(tempList)
+}
 let control=false, lampList=[], lampNote=null
 const switching={}
 async function flip(i,lamp){
@@ -177,14 +196,14 @@ function drawLights(values=[]){
  const on=lamps.filter(l=>l.on===true).length
  el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for Smart Life'):on+' on'+(known<total?' · '+(total-known)+' unknown':' · '+total+' total')
  if(lampNote)el('lightCount').textContent=lampNote
- const rooms=el('rooms'), focused=[...rooms.children].indexOf(document.activeElement);rooms.textContent=''
+ const rooms=el('rooms'), focused=rooms.contains(document.activeElement)?+document.activeElement.dataset.i:-1;rooms.textContent=''
  rooms.style.setProperty('--across',total>6?Math.ceil(total/2):total)
- lamps.forEach((lamp,i)=>{
+ arranged(lamps.map((lamp,i)=>({lamp,i})),layout.lights,x=>x.lamp.name).forEach(({lamp,i})=>{
  const can=control&&typeof lamp.on==='boolean', busy=i in switching
  const tile=document.createElement(can?'button':'div')
  if(can){tile.type='button';tile.setAttribute('aria-disabled',busy);tile.setAttribute('aria-pressed',lamp.on);tile.onclick=()=>flip(i,lamp)}
  const state=lamp.on===true?'on':lamp.on===false?'off':'wait'
- tile.className='room '+state
+ tile.className='room '+state;tile.dataset.i=i
  tile.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11 29C11 23 5 23 5 14a11 11 0 1 1 22 0c0 9-6 9-6 15Z"/><path d="M11 33h10m-8 4h6"/></svg><div><h3></h3><p></p></div>'
  tile.querySelector('h3').textContent=lamp.name||'Light '+(i+1)
  tile.querySelector('p').textContent=busy?(switching[i]?'Turning on…':'Turning off…'):state==='on'?'On':state==='off'?'Off':'Unknown'
@@ -237,10 +256,11 @@ function readAt(seconds){
  return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', ')+clock(d)
 }
 function drawTemps(r){
+ tempList=r
  const box=el('temps'), problems={loading:'Checking…',key:'Check Mocreo key and home ID'}
  box.hidden=!r;box.textContent='';document.body.classList.toggle('temps',!!r)
  if(!r)return
- const list=r.state==='ok'?r.list:[]
+ const list=r.state==='ok'?arranged(r.list,layout.temps,x=>x.name):[]
  const rows=list.length?list:[{name:'🌡 Temperatures',note:r.state==='ok'?'No temperature sensors found':problems[r.state]||'Mocreo unavailable'}]
  for(const s of rows){
  const tile=document.createElement('div')
@@ -258,7 +278,7 @@ const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.t
 let fanSeen=0, fanSent='', fanNext=0
 function drawFans(r){
  const card=el('fansCard'), list=r&&r.list||[], note=card.querySelector('span')
- card.hidden=!list.length;fanSeen=r?r.seen:0
+ card.hidden=!list.length;fanSeen=r?r.seen:0;placeCards()
  if(!list.length)return
  const on=list.filter(f=>f.on===true), age=Math.max(0,Math.round((Date.now()/1000-r.seen)/60)), old=age>5
  card.querySelector('b').textContent=on.length?on.length+' of '+list.length+' on':list.every(f=>f.on===false)?'All off':'Unknown'
@@ -315,21 +335,30 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-// In display mode, open over the dashboard so fullscreen and the silent loop keep running.
-function openOver(link,name){
- link.onclick=e=>{
- if(!active)return
- e.preventDefault()
- const frame=document.createElement('iframe');document.body.classList.add('covered')
- frame.id='netFrame';frame.title=name;frame.src=link.getAttribute('href')
- document.body.appendChild(frame)
- }
+const pages={energy:'Energy',water:'Water heater',fans:'Fans',internet:'Internet',settings:'Settings'}
+// The app draws its own bar at the bottom. It needs to know what is open.
+const appBar=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.page
+let openNow='home'
+function tellApp(){
+ if(appBar)appBar.postMessage({page:openNow,shown:!document.body.classList.contains('guest'),attention:el('net').classList.contains('attn'),night:document.body.classList.contains('night')})
 }
-openOver(el('net'),'Settings')
+document.body.classList.toggle('app',!!appBar)
+function openPage(page){
+ if(!pages[page])return
+ closeInternet()
+ const frame=document.createElement('iframe');document.body.classList.add('covered')
+ frame.id='netFrame';frame.title=pages[page];frame.src='./'+page+'.html'
+ document.body.appendChild(frame);openNow=page;tellApp()
+}
+// In display mode and in the app, open over the dashboard so it keeps running underneath.
+function openOver(link,page){
+ link.onclick=e=>{if(active||appBar){e.preventDefault();openPage(page)}}
+}
+openOver(el('net'),'settings')
 for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
- openOver(link,name)
+ openOver(link,page)
  el(id).classList.add('linked');el(id).appendChild(link)
 }
 function drawInternet(r){
@@ -339,7 +368,7 @@ function drawInternet(r){
  card.querySelector('b').textContent=r&&states[r.state]||'—'
  card.querySelector('span').textContent=!r?'Not connected':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
 }
-function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered')}
+function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered');openNow='home';tellApp()}
 async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
@@ -367,7 +396,7 @@ async function sense(){
  drawTemps(data.temps)
  const broken=r=>!!r&&['login','key','unavailable','missing'].includes(r.state)
  const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps].some(broken)
- el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings')
+ el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else drawSense('—','Sense unavailable')
@@ -385,6 +414,8 @@ async function sense(){
  showOutage(up?'service':'offline')
  nextCheck=setTimeout(sense,20000)
 }
+applyLayout()
+window.addEventListener('storage',e=>{if(e.key==='mhome-layout')applyLayout()})
 window.addEventListener('offline',sense)
 window.addEventListener('online',sense)
 sense()

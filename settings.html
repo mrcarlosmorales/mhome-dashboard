@@ -17,6 +17,7 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .more{padding:0 18px 18px 62px}.more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.more dt{color:var(--soft)}.more dd{margin:0}.more p{font-size:15px;margin:12px 0 0}.note{color:var(--soft);font-size:14px}
 .go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
 .pick{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--grid)}.pick input[type=checkbox]{width:24px;height:24px;accent-color:#12685d;flex:none}.pick input[type=text]{flex:1;min-width:0;font:16px Arial;padding:9px 11px;border:1px solid var(--grid);border-radius:9px;background:var(--page);color:var(--ink)}.pick input[type=text]:disabled{border-color:transparent;background:none;opacity:.75}.pick small{color:var(--soft)}
+.sort{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 8px 0 18px;background:var(--card)}.sort span{flex:1;min-width:0;overflow-wrap:anywhere}.sort button{border:0;background:none;color:var(--soft);font-size:24px;width:52px;height:52px;padding:0;cursor:grab;touch-action:none}.sort.held{background:var(--hover);box-shadow:0 3px 14px #0003;position:relative;z-index:1}#arrange h2{margin:20px 0 -4px 4px;font-size:16px}
 .hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
 @media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
@@ -27,12 +28,14 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <div id="alert" role="alert" hidden></div>
 <div id="home">
 <div class="list"><a class="row link" href="#connections"><span class="i" aria-hidden="true">🔌</span><span class="t"><b>Connections</b><small id="overall">Checking…</small></span></a>
+<a class="row link" href="#arrange"><span class="i" aria-hidden="true">🔀</span><span class="t"><b>Arrange Home</b><small>Put your tiles in the order you like</small></span></a>
 <a class="row link" id="manage" href="./devices.html" target="_top" hidden><span class="i" aria-hidden="true">👥</span><span class="t"><b>Manage access</b><small>People, invitations and paired displays</small></span></a></div>
 <div class="list"><a class="row link" href="#about"><span class="i" aria-hidden="true">ℹ️</span><span class="t"><b>About</b><small id="short"></small></span></a></div>
 <div class="list"><div class="row" style="cursor:default"><span class="i" aria-hidden="true">📱</span><span class="t"><b id="me">This device</b><small id="how"></small></span></div></div>
 <button class="go plain" id="unpair" hidden>Disconnect this display</button>
 </div>
 <div id="connections" hidden><div class="list" id="services"></div><p class="note" id="foot"></p></div>
+<div id="arrange" hidden><p class="note">Drag the handles to change the order. This changes Home on this device only, so each screen can have its own.</p><div id="orders"></div><button class="go plain" id="reset">Reset to the original order</button></div>
 <div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
 </main>
 <script>
@@ -43,9 +46,9 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.1'
+const version='1.2'
 // To add a section, add its page above and its name here.
-const sections={connections:'Connections',about:'About'}
+const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
 function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
 const inside=()=>sections[location.hash.slice(1)]?location.hash.slice(1):''
@@ -54,7 +57,53 @@ function page(){
  for(const id in sections)el(id).hidden=id!==at
  el('title').textContent=sections[at]||'Settings';document.title=(sections[at]||'Settings')+' · MHome'
  el('back').textContent=at?'‹ Settings':'‹ Home';scrollTo(0,0)
+ if(at==='arrange')arrange()
 }
+const groups={blocks:'Sections',cards:'Cards',lights:'Lights',temps:'Temperatures'}
+const fixed={blocks:[['lights','Lights'],['temps','Temperatures'],['cards','Cards']],cards:[['senseCard','Sense'],['rheemCard','Rheem'],['fansCard','Fans'],['netCard','Internet']]}
+let tiles=null
+function saved(){try{return JSON.parse(localStorage.getItem('mhome-layout'))||{}}catch(e){return {}}}
+function store(layout){
+ try{if(layout)localStorage.setItem('mhome-layout',JSON.stringify(layout));else localStorage.removeItem('mhome-layout')}catch(e){warn('This device can’t save the order.');return}
+ if(parent!==window)try{parent.applyLayout()}catch(e){}
+}
+function sorter(kind,items){
+ const box=make('div',undefined,'list'), order=saved()[kind]||[], at=k=>{const i=order.indexOf(k);return i<0?1e3:i}
+ const keep=()=>store({...saved(),[kind]:[...box.children].map(r=>r.dataset.k)})
+ for(const [k,name] of [...items].sort((a,b)=>at(a[0])-at(b[0]))){
+ const row=make('div',undefined,'sort'), grip=make('button','≡');row.dataset.k=k;grip.type='button';grip.setAttribute('aria-label','Move '+name+'. Use the up and down arrow keys.')
+ grip.onpointerdown=e=>{e.preventDefault();grip.focus();grip.setPointerCapture(e.pointerId);row.classList.add('held')}
+ grip.onpointermove=e=>{
+ if(!row.classList.contains('held'))return
+ const middle=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2}
+ let next=row.nextElementSibling, prev=row.previousElementSibling
+ // Move the neighbor, not the held row, so the row keeps hold of the finger.
+ while(next&&e.clientY>middle(next)){row.before(next);next=row.nextElementSibling}
+ while(prev&&e.clientY<middle(prev)){row.after(prev);prev=row.previousElementSibling}
+ }
+ grip.onpointerup=grip.onpointercancel=()=>{if(row.classList.contains('held')){row.classList.remove('held');keep()}}
+ grip.onkeydown=e=>{
+ const n=e.key==='ArrowUp'?row.previousElementSibling:e.key==='ArrowDown'?row.nextElementSibling:null
+ if(!n)return
+ e.preventDefault();if(e.key==='ArrowUp')row.after(n);else row.before(n);keep()
+ }
+ row.append(make('span',name),grip);box.append(row)
+ }
+ return box
+}
+function showOrders(){
+ const all={...fixed,...tiles}
+ el('orders').replaceChildren(...Object.entries(groups).filter(([k])=>all[k]&&all[k].length>1).flatMap(([k,name])=>[make('h2',name),sorter(k,all[k])]))
+}
+async function arrange(){
+ showOrders()
+ if(tiles||!token)return
+ const r=await ask('/sense')
+ if(!r.data)return
+ const names=list=>(list||[]).map(x=>[x.name,x.name])
+ tiles={lights:names(r.data.lights),temps:names(r.data.temps&&r.data.temps.list)};showOrders()
+}
+el('reset').onclick=()=>{store(null);showOrders()}
 // The app fills in window.mhomeApp with its own version.
 function about(){
  const app=window.mhomeApp, rows=[['App version',app?app.version+' ('+app.build+')':inApp?'Older version. Update the app.':'Not using the app'],['Dashboard version',version]]
@@ -113,7 +162,7 @@ function lightPicker(box){
  if(message){draw();return}
  saving=true;draw()
  const r=await ask('/lights',{method:'POST',body:JSON.stringify({lights})});saving=false
- if(r.data&&r.data.ok){picks=null;message='Saved. The dashboard now shows '+lights.length+(lights.length===1?' light.':' lights.');load();return}
+ if(r.data&&r.data.ok){picks=tiles=null;message='Saved. The dashboard now shows '+lights.length+(lights.length===1?' light.':' lights.');load();return}
  message=r.status===403?'Only the owner can change the lights.':r.data&&r.data.why==='changed'?'Your Smart Life devices changed. Cancel and try again.':'Couldn’t save. Nothing was changed.';draw()
  }
  stop.onclick=()=>{picks=null;message='';draw()}
