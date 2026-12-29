@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -175,7 +175,9 @@ def connections():
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
+    if set_up("lg"): lg_live.start()
     climate=climate_live.get(1) if set_up("ecobee") else {}
+    appliances=lg_live.get(1) if set_up("lg") else {}
     def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off")
     watts,lights,heater=current(),light_data(),rheem_data()
     net=unifi_live.get(1) if unifi_ready() else {}
@@ -186,6 +188,7 @@ def connections():
         "sense":service(set_up("sense"),{"state":"ok" if watts is not None else sense_state},watts=watts),
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
+        "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
         "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
@@ -361,11 +364,13 @@ def handle(env,start):
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
+    if set_up("lg"): lg_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     return reply("200 OK", {"watts":watts,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights,"control":True,"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
-                            "climate":climate_live.get(1) if set_up("ecobee") else None})
+                            "climate":climate_live.get(1) if set_up("ecobee") else None,
+                            "lg":lg_live.get(1) if set_up("lg") else None})
 
 # The last fan reading the app passed along. It is kept in the database so a restart doesn't lose it.
 fans_key = "mhome:fans:v1"
@@ -956,8 +961,13 @@ import ecobee
 thermostats = ecobee.Ecobee(vault)
 climate_live = Background("ecobee",thermostats.read,180)
 
+# LG limits requests but doesn't say where, so read every 3 minutes and only while someone is looking.
+import thinq
+lg = thinq.ThinQ(vault)
+lg_live = Background("LG",lg.read,180)
+
 # Logging in from Settings. The email and password are used once and never saved or written to the log.
-LOGINS = ("sense","rheem","ecobee")
+LOGINS = ("sense","rheem","ecobee","lg")
 sense_waiting = {}
 
 def login_facts(name):
@@ -976,8 +986,9 @@ def reread(name):
             time.sleep(.1)
         with rheem_lock: rheem_token,rheem_cache,rheem_next,rheem_misses="",None,0,0
     else:
-        if climate_live.busy: climate_live.idle.wait(5)
-        with climate_live.lock: climate_live.value,climate_live.due=None,0
+        live=lg_live if name=="lg" else climate_live
+        if live.busy: live.idle.wait(5)
+        with live.lock: live.value,live.due=None,0
 
 def login_sense(email, password):
     try: sense_with_password(email,password)
@@ -991,7 +1002,12 @@ def login_step(ask):
     name,step=ask.get("service"),ask.get("step")
     if name not in LOGINS: return "failed"
     try:
-        if step=="login":
+        if step=="login" and name=="lg":
+            token=ask.get("token")
+            if not isinstance(token,str) or not token.strip(): return "token"
+            if not vault.allowed(name): return "wait"
+            result=lg.connect(token)
+        elif step=="login":
             email,password=ask.get("email"),ask.get("password")
             if not all(isinstance(v,str) and 0<len(v)<=200 for v in (email,password)) or "@" not in email: return "empty"
             if not vault.allowed(name): return "wait"
@@ -1008,6 +1024,7 @@ def login_step(ask):
         elif step=="disconnect":
             if in_render(name): return "render"
             if name=="ecobee": thermostats.forget()
+            elif name=="lg": lg.forget()
             else: vault.forget(name)
             result="ok"
         else: return "failed"

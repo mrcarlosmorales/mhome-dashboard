@@ -29,10 +29,10 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
 #landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #start,.guest #lights,.guest section{display:none}.guest main{height:30vw}
-#temps{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],.guest #temps{display:none}.night #temps{background:#1b3043}.stale #temps{opacity:.5}
+#temps,#lg{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],#lg[hidden],.guest #temps,.guest #lg{display:none}.night #temps,.night #lg{background:#1b3043}.stale #temps,.stale #lg{opacity:.5}
 .temp{min-width:0}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
-@media(max-width:760px) and (orientation:portrait){#temps{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
+@media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
 #net{position:relative;flex:none;display:grid;place-items:center;width:4.4vw;height:4.4vw;border-radius:50%;color:inherit;border:1px solid currentColor}#net svg{position:static;width:2.5vw;height:2.5vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:0;width:26%;height:26%;border-radius:50%;background:#d92d20}.app #net{display:none}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
@@ -70,7 +70,7 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
-<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><section id="cards"></section>
+<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><section id="cards"></section>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -196,8 +196,8 @@ function placeCards(){
 function applyLayout(){
  readLayout()
  let last=el('landing')
- for(const id of arranged(['lights','temps','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
- placeCards();drawLights(lampList);drawTemps(tempList)
+ for(const id of arranged(['lights','temps','lg','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
+ placeCards();drawLights(lampList);drawTemps(tempList);drawLg(lgLast)
 }
 let control=false, lampList=[], lampNote=null
 const switching={}
@@ -389,6 +389,36 @@ function drawTemps(r){
  box.appendChild(tile)
  }
 }
+let lgLast=null
+function drawLg(r){
+ lgLast=r
+ const box=el('lg'), icons={washer:'🧺',dryer:'♨️',fridge:'🧊'}, problems={loading:'Checking…',connect:'Log in again in Settings',offline:'Appliances offline',missing:'No washer, dryer or refrigerator found'}
+ box.hidden=!r;box.textContent=''
+ if(!r)return
+ const age=Math.max(0,Math.round((Date.now()/1000-r.seen)/60)), old=age>20
+ const list=r.state==='ok'?arranged(r.list,layout.lg,x=>x.name):[]
+ for(const a of list.length?list:[{name:'LG appliances',note:problems[r.state]||'LG ThinQ unavailable'}]){
+ const tile=document.createElement('div'), left=a.left?a.left-age:0
+ tile.className='temp';tile.innerHTML='<h3></h3><b></b><span></span>'
+ tile.querySelector('h3').textContent=(icons[a.kind]?icons[a.kind]+' ':'')+a.name
+ let big='—', note=a.note||'', warn=!!a.note&&r.state!=='loading'
+ if(a.failed){note=a.offline?'Offline':'No reading';warn=true}
+ else if(a.kind==='fridge'){
+ const low=Number.isFinite(a.filter)&&a.filter<=10
+ big=Number.isFinite(a.fridge)?a.fridge+'°F':a.door==='open'?'Open':a.door?'Closed':'—'
+ note=[Number.isFinite(a.fridge)?'Set temp':'',Number.isFinite(a.freezer)?'Freezer set to '+a.freezer+'°F':'',a.door?'Door '+a.door:'',low?'Water filter '+a.filter+'% left':''].filter(Boolean).join(' · ')
+ warn=a.door==='open'||low
+ }else if(a.kind){
+ big=a.says;warn=a.phase==='error'
+ note=left>0?(left>=60?Math.floor(left/60)+' hr ':'')+(left%60?left%60+' min ':'')+'left':a.phase==='done'?'Ready to unload':a.phase==='run'?'Almost done':a.phase==='error'?'Check the '+a.kind:''
+ if(a.phase==='run'&&!a.left)note='In progress'
+ }
+ if(old&&!a.note){note=[note,'Last read '+readAt(r.seen)].filter(Boolean).join(' · ');warn=true}
+ tile.querySelector('b').textContent=big
+ const span=tile.querySelector('span');span.textContent=note;span.classList.toggle('warn',warn)
+ box.append(tile)
+ }
+}
 const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.top>=f.speed?' of '+f.top:''):'On':f.on===false?'Off':'Unknown'
 let fanSeen=0, fanSent='', fanNext=0
 function drawFans(r){
@@ -488,7 +518,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -511,8 +541,9 @@ async function sense(){
  showOutside()
  drawInternet(data.internet)
  drawTemps(data.temps)
+ drawLg(data.lg)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
- const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate].some(broken)
+ const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg].some(broken)
  el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
@@ -520,7 +551,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun
