@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -176,7 +176,9 @@ def connections():
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
     if set_up("lg"): lg_live.start()
+    if set_up("govee"): govee_live.start()
     climate=climate_live.get(1) if set_up("ecobee") else {}
+    extra=govee_lights.list()
     appliances=lg_live.get(1) if set_up("lg") else {}
     def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off")
     watts,lights,heater=current(),light_data(),rheem_data()
@@ -189,6 +191,7 @@ def connections():
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
+        "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra)),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
         "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
@@ -273,9 +276,10 @@ def handle(env,start):
         except ValueError: ask=None
         if not isinstance(ask,dict) or type(ask.get("light")) is not int or type(ask.get("on")) is not bool:
             return reply("400 Bad Request")
-        why=switch_light(ask["light"],ask.get("name"),ask["on"])
+        if ask.get("via")=="govee": why=govee_lights.switch(ask.get("name"),ask["on"])
+        else: why=switch_light(ask["light"],ask.get("name"),ask["on"])
         if not why: announce()
-        return reply("200 OK",{"ok":not why,"why":why,"lights":lamp_cache})
+        return reply("200 OK",{"ok":not why,"why":why,"lights":all_lights()})
     if path=="/fans" and env["REQUEST_METHOD"]=="POST":
         # Bond only answers on the home Wi-Fi, so the MHome app passes along what it read there.
         if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
@@ -365,8 +369,10 @@ def handle(env,start):
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
     if set_up("lg"): lg_live.start()
+    if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
-    return reply("200 OK", {"watts":watts,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights,"control":True,"rheem":rheem,"fans":fans_data(),
+    govee_state=govee_live.get(1) if set_up("govee") else None
+    return reply("200 OK", {"watts":watts,"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
@@ -966,8 +972,16 @@ import thinq
 lg = thinq.ThinQ(vault)
 lg_live = Background("LG",lg.read,180)
 
+# Govee lights join the others. It decides for itself when a new reading is due.
+import govee
+govee_lights = govee.Govee(vault,lambda:announce())
+govee_live = Background("Govee",govee_lights.read,10)
+
+def all_lights():
+    return lamp_cache+govee_lights.list()
+
 # Logging in from Settings. The email and password are used once and never saved or written to the log.
-LOGINS = ("sense","rheem","ecobee","lg")
+LOGINS = ("sense","rheem","ecobee","lg","govee")
 sense_waiting = {}
 
 def login_facts(name):
@@ -986,7 +1000,7 @@ def reread(name):
             time.sleep(.1)
         with rheem_lock: rheem_token,rheem_cache,rheem_next,rheem_misses="",None,0,0
     else:
-        live=lg_live if name=="lg" else climate_live
+        live={"lg":lg_live,"govee":govee_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
         with live.lock: live.value,live.due=None,0
 
@@ -1002,11 +1016,11 @@ def login_step(ask):
     name,step=ask.get("service"),ask.get("step")
     if name not in LOGINS: return "failed"
     try:
-        if step=="login" and name=="lg":
+        if step=="login" and name in ("lg","govee"):
             token=ask.get("token")
             if not isinstance(token,str) or not token.strip(): return "token"
             if not vault.allowed(name): return "wait"
-            result=lg.connect(token)
+            result=(lg if name=="lg" else govee_lights).connect(token)
         elif step=="login":
             email,password=ask.get("email"),ask.get("password")
             if not all(isinstance(v,str) and 0<len(v)<=200 for v in (email,password)) or "@" not in email: return "empty"
@@ -1025,6 +1039,7 @@ def login_step(ask):
             if in_render(name): return "render"
             if name=="ecobee": thermostats.forget()
             elif name=="lg": lg.forget()
+            elif name=="govee": govee_lights.forget()
             else: vault.forget(name)
             result="ok"
         else: return "failed"
@@ -1195,7 +1210,7 @@ def stream(start,token,key,ua,origin):
                     continue
                 ver=generation
                 if not permitted(key,token,ua): break
-                yield ('data: '+json.dumps(lamp_cache)+'\n\n').encode()
+                yield ('data: '+json.dumps(all_lights())+'\n\n').encode()
         finally:
             listeners.release()
     return events()

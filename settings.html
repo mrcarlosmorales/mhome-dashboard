@@ -50,7 +50,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.4.0'
+const version='1.5.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -128,6 +128,7 @@ const kinds={
  sense:{icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
  rheem:{icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
  ecobee:{icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
+ govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, and turn on or off',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  lg:{icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
  lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'View only',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
@@ -175,7 +176,9 @@ function lightPicker(box){
  box.append(list);if(message)box.append(make('p',message));box.append(save,stop)
 }
 // The password goes to the service once, over a secure connection, and is never kept. What is typed stays only in the form.
-const logins=['sense','rheem','ecobee','lg']
+const logins=['sense','rheem','ecobee','lg','govee']
+// These connect with a key the owner makes, instead of an email and password.
+const keyed={lg:'Access token',govee:'API key'}
 let log={id:'',step:'',busy:false}, notes={}
 const why={blocked:'ecobee has paused logins to this account after too many tries. Wait a few hours, or reset the password at ecobee.com.',robot:'ecobee wants a robot check that MHome can’t do. Your password may be fine.',refused:'ecobee turned away MHome’s server. Your password may be fine.',login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',token:'LG didn’t accept that token. Copy it again, or make a new one.',terms:'LG wants you to accept its terms first. Open the ThinQ app, accept them, then try again.',permission:'That token can’t view your appliances. Make a new one with the viewing permissions ticked.',country:'LG doesn’t offer this in your country.',limit:'LG is limiting requests right now. Wait an hour, then try again.',none:'LG didn’t list a washer, dryer or refrigerator. Check that the token can view all devices, and that you used the same LG account as the ThinQ app.',render:'Delete its email and password in Render first.'}
 async function sendLogin(id,body,form){
@@ -183,7 +186,8 @@ async function sendLogin(id,body,form){
  for(const n of form.elements)n.disabled=true
  const r=await ask('/login',{method:'POST',body:JSON.stringify({service:id,...body})}), result=r.data&&r.data.result, code=result==='text'||result==='app'
  log={id:code||result==='code'||result!=='ok'&&body.step==='login'?id:'',step:code?result:result==='code'?log.step:'form',busy:false}
- notes={[id]:result==='ok'?(body.step==='disconnect'?'Disconnected.':id==='lg'?'Connected.':'Connected. Your password was not saved.'):code?'':r.status===403?'Only the owner can do this.':why[result]||'Couldn’t log in right now. Try again later.'}
+ const said=id==='govee'&&{token:'Govee didn’t accept that key. Copy it again from Govee’s email.',none:'Govee didn’t list any lights that MHome can use. Lights that only use Bluetooth don’t work.',limit:'Govee is limiting requests right now. Try again tomorrow.'}[result]
+ notes={[id]:said||(result==='ok'?(body.step==='disconnect'?'Disconnected.':keyed[id]?'Connected.':'Connected. Your password was not saved.'):code?'':r.status===403?'Only the owner can do this.':why[result]||'Couldn’t log in right now. Try again later.')}
  if(result==='ok')await load();else draw()
  const next=el('loginCode')||el('loginEmail');if(next)next.focus()
 }
@@ -198,13 +202,14 @@ function loginSetup(box,id,k,s){
  go.textContent='Connect'
  form.onsubmit=e=>{e.preventDefault();sendLogin(id,{step:'code',code:code.value},form)}
  form.append(go,stop);box.append(form)
- }else if(log.id===id&&id==='lg'){
+ }else if(log.id===id&&keyed[id]){
  const steps=make('ol'), link=make('a','LG’s token page');link.href='https://connect-pat.lgthinq.com';link.target='_blank';link.rel='noopener noreferrer'
- const first=make('li');first.append('Open ',link,' and log in with the account you use in the ThinQ app.')
- steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))
+ if(id==='govee')steps.append(make('li','In the Govee Home app, open your profile and tap the gear icon.'),make('li','Tap Apply for API Key and fill in the form. A new key turns off any older one.'),make('li','Copy the key from Govee’s email and paste it below.'))
+ else{const first=make('li');first.append('Open ',link,' and log in with the account you use in the ThinQ app.')
+ steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))}
  box.append(steps)
- const pat=field('loginEmail','Access token',{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
- box.append(make('p','The token is kept encrypted, and you can delete it on LG’s page at any time.'))
+ const pat=field('loginEmail',keyed[id],{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
+ box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights and turn them on or off.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
  go.textContent='Connect'
  form.onsubmit=e=>{e.preventDefault();const body={step:'login',token:pat.value};pat.value='';sendLogin(id,body,form)}
  form.append(go,stop);box.append(form)
@@ -249,7 +254,7 @@ function draw(){
  t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
  sum.append(icon,t,make('span',label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)?'':' bad')))
  const facts=[['Updates',k.every],['MHome can',k.can]]
- if(data.owner)facts.push(id==='lg'?['Access token','Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
+ if(data.owner)facts.push(keyed[id]?[keyed[id],'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
  if(data.owner&&s.since)facts.push(['Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
  box.append(dl)
