@@ -1,4 +1,4 @@
-import hmac, json, os, ssl, threading, time
+import base64, hmac, json, os, ssl, threading, time
 import certifi, secrets
 pair_lock = threading.Lock()
 pending = {}
@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -445,6 +445,8 @@ tuya_token = ""
 status_only = False
 
 lamp_codes = {}
+lamp_ids = []
+lamp_times = {}
 switched = []
 
 class LightDenied(ValueError): pass
@@ -584,7 +586,8 @@ def light_data():
         now=time.monotonic()
         if now<lamp_next: return lamp_cache
         lamp_cache=[]
-        lamp_next=now+(600 if connected.is_set() else 150)
+        # Check less often only while alerts are really arriving, not just because the line is open.
+        lamp_next=now+(600 if connected.is_set() and now-alert_heard<86400 else 150)
         try:
             cfg=lamp_config()
             lights=cfg["lights"]
@@ -604,6 +607,7 @@ def light_data():
             if status_only:
                 rows=tuya_get(cfg,"/v1.0/iot-03/devices/status?device_ids="+ids,tuya_token)
             states={r["id"]:lamp_state(r) for r in rows if r["id"] in lights}
+            lamp_ids[:]=lights
             lamp_codes.clear()
             lamp_codes.update({r["id"]:lamp_code(r) for r in rows if r["id"] in lights})
             lamp_cache=[dict(name=n,on=states.get(i)) for i,n in lights.items()]
@@ -1154,8 +1158,11 @@ def internet_page(query):
     until=time.monotonic()+12
     return dict({name:part.get(max(0,until-time.monotonic())) for name,part in parts.items()},range=span)
 
-# Encrypted events are invalidation signals only. Read state through signed GETs.
+# Each alert says which device changed. One that can't be used leads to a signed GET instead.
 from websocket import WebSocketApp
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from collections import deque
 changed=threading.Condition()
 generation=0
@@ -1163,6 +1170,7 @@ dirty=threading.Event()
 started=threading.Event()
 connected=threading.Event()
 event_reads=deque()
+alert_heard=float("-inf")
 listeners=threading.BoundedSemaphore(12)
 
 def announce():
@@ -1170,6 +1178,43 @@ def announce():
     with changed:
         generation+=1
         changed.notify_all()
+
+def read_alert(secret, payload):
+    """The device and its new values from one encrypted alert. No device means it isn't about one."""
+    outer=json.loads(base64.b64decode(payload))
+    key,data=secret[8:24].encode(),base64.b64decode(outer["data"])
+    try: plain=AESGCM(key).decrypt(data[:12],data[12:],None)
+    except (InvalidTag,ValueError):
+        # The older of the two encryption settings in the Tuya project.
+        reader=Cipher(algorithms.AES(key),modes.ECB()).decryptor()
+        plain=reader.update(data)+reader.finalize()
+        plain=plain[:-plain[-1]]
+    note=json.loads(plain)
+    body=note["bizData"] if isinstance(note.get("bizData"),dict) else note
+    rows=body.get("status") or body.get("properties") or []
+    values={x["code"]:(x.get("value"),int(x.get("t") or x.get("time") or outer.get("t") or 0)) for x in rows if x.get("code")}
+    return body.get("devId"),values
+
+def use_alert(ident, values):
+    """Show a light's new state straight from its alert. Returns False if the lights must be read instead."""
+    with lamp_lock:
+        # Plugs and other devices in the same account send alerts too.
+        if ident not in lamp_ids: return bool(lamp_ids)
+        # An alert with no values can mean the light went offline or came back.
+        if not values: return False
+        code,place=lamp_codes.get(ident),lamp_ids.index(ident)
+        if not code or len(lamp_cache)!=len(lamp_ids) or lamp_cache[place]["on"] is None: return False
+        if code not in values: return True
+        on,at=values[code]
+        on={"true":True,"false":False}.get(on,on) if isinstance(on,str) else on
+        # Old alerts can be delivered again after a restart.
+        if type(on) is not bool or abs(time.time()*1000-at)>60000: return False
+        if at<lamp_times.get(ident,0): return True
+        lamp_times[ident]=at
+        lamp_cache[place]=dict(lamp_cache[place],on=on)
+    announce()
+    print('Light alert used',flush=True)
+    return True
 
 def watch_lights():
     cfg=json.loads(os.environ['TUYA_LIGHTS'])
@@ -1185,8 +1230,15 @@ def watch_lights():
     def message(ws,raw):
         packet=json.loads(raw)
         if 'messageId' in packet:
-            if packet.get('payload'): dirty.set()
             ws.send(json.dumps(dict(messageId=packet['messageId'])))
+            if packet.get('payload'):
+                global alert_heard
+                alert_heard=time.monotonic()
+                try: used=use_alert(*read_alert(cfg['secret'],packet['payload']))
+                except Exception as error:
+                    print('Light alert',type(error).__name__,flush=True)
+                    used=False
+                if not used: dirty.set()
     def failed(ws,e):
         print('Light channel issue',type(e).__name__,getattr(e,'status_code',None),flush=True)
     while True:
@@ -1238,6 +1290,8 @@ def stream(start,token,key,ua,origin):
             until=time.monotonic()+170
             ver=generation
             yield b': ready\n\n'
+            # Catch up on anything that changed while this display was reconnecting.
+            if lamp_cache: yield ('data: '+json.dumps(all_lights())+'\n\n').encode()
             while time.monotonic()<until:
                 with changed:
                     changed.wait_for(lambda: generation!=ver,timeout=15)
