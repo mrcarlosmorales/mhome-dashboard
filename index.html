@@ -46,7 +46,6 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <header><strong>⌂ &nbsp; Home</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false" hidden>Keep screen on</button><a id="net" href="./settings.html" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
-<circle cx="612" cy="78" r="24" fill="#ffefbd"/>
 <path class="far" d="M0 290Q60 215 150 205Q190 160 250 172Q300 130 365 150Q430 118 490 146Q560 118 615 150Q665 140 700 165V290z"/>
 <path d="M163 246l3-128h9l4 128z" fill="#6d5a48"/>
 <g class="pine"><ellipse cx="170" cy="92" rx="42" ry="20"/><ellipse cx="146" cy="118" rx="36" ry="17"/><ellipse cx="196" cy="122" rx="36" ry="17"/><ellipse cx="172" cy="142" rx="30" ry="12"/></g>
@@ -327,6 +326,14 @@ async function weather(path){
  return await r.json()
  }finally{clearTimeout(limit)}
 }
+// Whether the sun is down here now. A station's own day or night can be an hour behind.
+function isDark([lat,lon],at=Date.now()){
+ const rad=Math.PI/180, sin=x=>Math.sin(x*rad), cos=x=>Math.cos(x*rad), d=at/864e5-10957.5
+ const g=357.529+.98560028*d, sun=280.459+.98564736*d+1.915*sin(g)+.02*sin(2*g), tilt=23.439
+ const across=Math.atan2(cos(tilt)*sin(sun),cos(sun))/rad, up=Math.asin(sin(tilt)*sin(sun))/rad
+ const turn=280.46062+360.98564737*d+lon-across
+ return sin(lat)*sin(up)+cos(lat)*cos(up)*cos(turn)<sin(-.833)
+}
 function readOutside(data){
  const now=data&&data.properties||{}, value=now.temperature&&now.temperature.value, seen=Date.parse(now.timestamp)
  // An old reading is worse than none.
@@ -356,7 +363,7 @@ async function showOutside(){
  if(found)best=best?found.sky?{...best,sky:found.sky,night:found.night}:best:found
  if(best&&best.sky)break
  }
- if(best){outside=best;outsideDue=Date.now()+600000;drawOutside(best)}
+ if(best){best.night=isDark(place);outside=best;outsideDue=Date.now()+600000;drawOutside(best)}
  }catch(e){}
 }
 function readAt(seconds){
