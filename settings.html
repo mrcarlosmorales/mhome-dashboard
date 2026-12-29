@@ -20,7 +20,6 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .field{display:block;font-size:14px;color:var(--soft);margin-top:12px}.field input{display:block;width:100%;max-width:340px;font:16px Arial;padding:11px 12px;margin-top:4px;border:1px solid var(--soft);border-radius:10px;background:var(--page);color:var(--ink)}.show{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}.show input{width:18px;height:18px}.field .code{font:600 24px Arial;letter-spacing:5px;width:190px}
 .sort{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 8px 0 18px;background:var(--card)}.sort span{flex:1;min-width:0;overflow-wrap:anywhere}.sort button{border:0;background:none;color:var(--soft);font-size:24px;width:52px;height:52px;padding:0;cursor:grab;touch-action:none}.sort.held{background:var(--hover);box-shadow:0 3px 14px #0003;position:relative;z-index:1}#arrange h2{margin:20px 0 -4px 4px;font-size:16px}
 .switch{flex:none;width:52px;height:32px;border-radius:16px;background:#8596a1;position:relative;transition:background .2s}.switch:after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}[aria-checked=true] .switch{background:#12685d}[aria-checked=true] .switch:after{transform:translateX(20px)}.row:disabled{cursor:default}.row:disabled .switch{opacity:.4}@media(prefers-reduced-motion:reduce){.switch,.switch:after{transition:none}}@media(forced-colors:active){.switch{border:1px solid}.switch:after{background:ButtonText}}
-#alerts h2{margin:22px 0 -4px 4px;font-size:16px}#alerts>.note{margin:10px 4px}.degree{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:15px;white-space:nowrap}.degree input{width:74px;font:16px Arial;padding:9px 8px;border:1px solid var(--soft);border-radius:10px;background:var(--page);color:var(--ink);text-align:right}.watch{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 18px}.watch span:first-child{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.watch .switch{display:block}.watch button{border:0;background:none;padding:6px 0;cursor:pointer}.setup{padding:4px 18px 18px}.setup ol{padding-left:20px}.setup li{margin:6px 0}
 .hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
 @media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
@@ -33,7 +32,6 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <div id="alert" role="alert" hidden></div>
 <div id="home">
 <div class="list"><a class="row link" href="#connections"><span class="i" aria-hidden="true">🔌</span><span class="t"><b>Connections</b><small id="overall">Checking…</small></span></a>
-<a class="row link" id="alertsRow" href="#alerts" hidden><span class="i" aria-hidden="true">🔔</span><span class="t"><b>Alerts</b><small>Freezer, internet and laundry</small></span></a>
 <a class="row link" href="#arrange"><span class="i" aria-hidden="true">🔀</span><span class="t"><b>Arrange Home</b><small>Put your tiles in the order you like</small></span></a>
 <a class="row link" id="manage" href="./devices.html" target="_top" hidden><span class="i" aria-hidden="true">👥</span><span class="t"><b>Manage access</b><small>People, invitations and paired displays</small></span></a></div>
 <div class="list"><a class="row link" href="#about"><span class="i" aria-hidden="true">ℹ️</span><span class="t"><b>About</b><small id="short"></small></span></a></div>
@@ -43,7 +41,6 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <button class="go plain" id="leave" hidden></button>
 </div>
 <div id="connections" hidden><div class="list" id="services"></div><p class="note" id="foot"></p></div>
-<div id="alerts" hidden></div>
 <div id="arrange" hidden><p class="note">Drag the handles to change the order. This changes Home on this device only, so each screen can have its own.</p><div id="orders"></div><button class="go plain" id="reset">Reset to the original order</button></div>
 <div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
 </main>
@@ -55,9 +52,9 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.11.0'
+const version='1.11.1'
 // To add a section, add its page above and its name here.
-const sections={connections:'Connections',alerts:'Alerts',arrange:'Arrange Home',about:'About'}
+const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
 function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
 const inside=()=>sections[location.hash.slice(1)]?location.hash.slice(1):''
@@ -67,7 +64,6 @@ function page(){
  el('title').textContent=sections[at]||'Settings';document.title=(sections[at]||'Settings')+' · MHome'
  el('back').textContent=at?'‹ Settings':'‹ Home';scrollTo(0,0)
  if(at==='arrange')arrange()
- if(at==='alerts')openAlerts()
 }
 const groups={blocks:'Sections',cards:'Cards',lights:'Lights',temps:'Temperatures',lg:'Appliances'}
 const fixed={blocks:[['lights','Lights'],['temps','Temperatures'],['lg','Appliances'],['cards','Cards']],cards:[['senseCard','Sense'],['rheemCard','Rheem'],['climateCard','ecobee'],['fansCard','Fans'],['netCard','Internet']]}
@@ -338,7 +334,7 @@ el('leave').onclick=async()=>{
  // A display needs a new code to come back, so check first.
  if(!who&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to disconnect';return}
  if(parent!==window)try{parent.disconnect();return}catch(e){}
- for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who','mhome-awake','mhome-place','mhome-alerts'])s.removeItem(k)
+ for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who','mhome-awake','mhome-place'])s.removeItem(k)
  b.disabled=true
  if(who)await Promise.race([fetch(api+'/auth/logout',{method:'POST',body:'{}',headers:{Authorization:'Bearer '+token},cache:'no-store',keepalive:true}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
  location.href='./'
@@ -375,86 +371,6 @@ el('place').onclick=()=>{
  }catch(e){warn('This device can’t save that setting.')}
  place()
 }
-// Alerts. Each phone chooses its own, and the owner chooses the temperature limits.
-const bell=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.alerts
-const topics=[['temps','🌡','Temperatures','A freezer or fridge too warm for 30 minutes, or a sensor that goes quiet'],['internet','🌐','Home internet','When it has been out for 5 minutes, and when it’s back'],['laundry','🧺','Laundry','When the washer or dryer is done or needs attention']]
-let bells={info:null,phone:'',state:'',note:'',busy:false,form:false,turn:0}
-async function bellAsk(body){
- bells.busy=true;drawAlerts()
- const turn=++bells.turn, r=await ask('/alerts',{method:'POST',body:JSON.stringify({phone:bells.phone,...body})})
- if(turn!==bells.turn)return ''
- bells.busy=false
- if(r.data){bells.info=r.data.alerts;bells.owner=r.data.owner}
- return r.data?r.data.result:r.status===404?'old':r.status===403?'person':'offline'
-}
-const said={ok:'',old:'The service needs an update first.'+' The owner can deploy the latest version in Render.',person:'Log in as yourself to use alerts. Paired displays can’t get them.',offline:'Can’t reach the dashboard service. Try again.',failed:'That didn’t work. Try again in a minute.',setup:'The owner needs to connect Apple alerts first.',wait:'Please wait 20 seconds before trying again.',number:'Enter a temperature from −40 to 150.',owner:'Only the owner can change this.',full:'Too many phones already get alerts.',phone:'This phone couldn’t be set up. Try again.',ids:'The Key ID and Team ID are each 10 letters and numbers.',file:'That isn’t the key file from Apple. It ends in .p8.',key:'Apple didn’t accept that key. A new key can take 15 minutes to start working. Check both IDs, then try again.'}
-async function openAlerts(){
- bells.note='';bells.form=false
- if(bell)try{const now=await bell.postMessage({step:'status'});bells.state=now.state;bells.phone=now.token||''}catch(e){bells.state='failed'}
- bells.note=said[await bellAsk({step:'get'})]||'';drawAlerts()
-}
-// Turning the first one on asks iOS for permission.
-async function choose(id,on){
- let wants=(bells.info.wants||[]).filter(k=>k!==id);if(on)wants.push(id)
- if(on&&(bells.state!=='on'||!bells.phone)){
- bells.busy=true;drawAlerts();let now={}
- try{now=await bell.postMessage({step:'ask'})}catch(e){}
- bells.state=now.state||'failed';bells.phone=now.token||'';bells.busy=false
- if(bells.state!=='on'||!bells.phone){bells.note=bells.state==='denied'?'':said.phone;drawAlerts();return}
- }
- const r=await bellAsk(wants.length?{step:'phone',wants}:{step:'off'});bells.note=said[r]===undefined?said.failed:said[r]
- if(r==='ok')try{if(wants.length)localStorage.setItem('mhome-alerts',JSON.stringify({wants,sent:bells.phone+token.slice(-8)}));else localStorage.removeItem('mhome-alerts')}catch(e){}
- drawAlerts()
-}
-function toggle(on,name,go,off){const b=make('button');b.type='button';b.setAttribute('role','switch');b.setAttribute('aria-checked',on);b.setAttribute('aria-label',name);b.disabled=off;b.append(make('span',undefined,'switch'));b.onclick=()=>go(!on);return b}
-function drawAlerts(){
- const box=el('alerts'), i=bells.info, out=[]
- if(!i){box.replaceChildren(make('p',bells.note||'Checking…','note'));return}
- if(i.problem==='key')out.push(make('p','Alerts are stopped. Apple no longer accepts the saved key, so the owner needs to connect a new one.','state bad'))
- out.push(make('h2','On this device'))
- if(!bell)out.push(make('p',inApp?'Update the MHome app to get alerts here.':'Alerts go to the MHome app. Open this page there on each iPhone or iPad that should get them.','note'))
- else if(bells.state==='denied')out.push(make('p','Notifications are off for MHome. Open the iPhone or iPad’s Settings app, choose MHome, then Notifications, and allow them.','note'))
- else{
- const list=make('div',undefined,'list')
- for(const [id,icon,name,about] of topics){
- const on=(i.wants||[]).includes(id), b=make('button',undefined,'row'), t=make('span',undefined,'t'), pic=make('span',icon,'i');pic.setAttribute('aria-hidden','true')
- t.append(make('b',name),make('small',about));b.setAttribute('role','switch');b.setAttribute('aria-checked',on);b.disabled=bells.busy||!i.ready;b.append(pic,t,make('span',undefined,'switch'));b.onclick=()=>choose(id,!on);list.append(b)
- }
- out.push(list)
- if(i.ready&&i.wants){const b=make('button','Send a test alert','go plain');b.disabled=bells.busy;b.onclick=async()=>{const r=await bellAsk({step:'test'});bells.note=r==='ok'?'Sent. It should appear in a few seconds.':said[r]||said.failed;drawAlerts()};out.push(b)}
- if(!i.ready&&!bells.owner)out.push(make('p',said.setup,'note'))
- }
- if(bells.note){const n=make('p',bells.note,'note');n.setAttribute('role','status');out.push(n)}
- if(i.sensors.length){
- out.push(make('h2','Alert when warmer than'));const list=make('div',undefined,'list')
- for(const s of i.sensors){
- const r=make('div',undefined,'watch'), d=make('label',undefined,'degree'), n=make('input');n.type='number';n.inputMode='text';n.step='1';n.value=s.above;n.disabled=!bells.owner||!s.on||bells.busy;n.setAttribute('aria-label','Limit for '+s.name)
- const save=async on=>{const v=parseFloat(n.value);const x=await bellAsk({step:'rule',name:s.name,on,above:Number.isFinite(v)?v:999});bells.note=said[x]===undefined?said.failed:said[x];drawAlerts()}
- n.onchange=()=>save(true);d.append(n,'°F');r.append(make('span',s.name),d,toggle(s.on,'Watch '+s.name,save,!bells.owner||bells.busy));list.append(r)
- }
- out.push(list,make('p',bells.owner?'These limits are shared by everyone who gets temperature alerts.':'The owner sets these limits.','note'))
- }
- if(bells.owner){
- out.push(make('h2','Apple alerts'));const card=make('div',undefined,'list'), in_=make('div',undefined,'setup');card.append(in_)
- if(i.ready&&!bells.form){
- in_.append(make('p','Connected. '+i.phones+(i.phones===1?' device gets':' devices get')+' alerts.'+(i.checked===null?' The first check is starting.':' Last checked '+(i.checked<90?'just now.':Math.round(i.checked/60)+' minutes ago.'))))
- const again=make('button','Use a new key','go plain');again.onclick=()=>{bells.form=true;bells.note='';drawAlerts()};in_.append(again)
- }else{
- in_.append(make('p','This is a one-time setup, easiest on a computer.'));const ol=make('ol'), first=make('li'), link=make('a','Apple’s Keys page');link.href='https://developer.apple.com/account/resources/authkeys/list';link.target='_blank';link.rel='noopener noreferrer'
- first.append('Open ',link,' and add a key named MHome.');ol.append(first,make('li','Tick Apple Push Notifications service, and in Configure choose Sandbox & Production.'),make('li','Register it, then download the file. Apple lets you download it only once.'),make('li','Choose the file here and fill in both IDs.'));in_.append(ol)
- const form=make('form'), field=(name,label,more)=>{const w=make('label',label,'field'), n=make('input');Object.assign(n,more);n.id=name;w.append(n);form.append(w);return n}
- const file=field('keyFile','Key file (.p8)',{type:'file',required:true}), id=field('keyId','Key ID',{maxLength:10,required:true,autocomplete:'off',spellcheck:false}), team=field('teamId','Team ID, at the top right of Apple’s page',{maxLength:10,required:true,autocomplete:'off',spellcheck:false})
- // Apple puts the Key ID in the file's name.
- file.onchange=()=>{const m=file.files[0]&&file.files[0].name.match(/AuthKey_([A-Z0-9]{10})/);if(m)id.value=m[1]}
- const go=make('button',bells.busy?'Connecting…':'Connect','go');go.disabled=bells.busy;form.append(go)
- form.onsubmit=async e=>{e.preventDefault();const f=file.files[0], body={step:'key',key:f&&f.size<3000?await f.text():'',id:id.value.trim().toUpperCase(),team:team.value.trim().toUpperCase()};const r=await bellAsk(body);bells.form=r!=='ok';bells.note=r==='ok'?'Connected. Now turn on the alerts you want on each iPhone or iPad.':said[r]||said.failed;drawAlerts();if(r!=='ok'){el('keyId').value=body.id;el('teamId').value=body.team}}
- in_.append(form,make('p','The key is kept encrypted, and MHome uses it only to send alerts.','note'))
- }
- out.push(card)
- }
- box.replaceChildren(...out)
-}
-el('alertsRow').hidden=!who
 awake();place();page();about();load()
 </script>
 </body></html>

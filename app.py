@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.11.0"
+VERSION = "1.11.1"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -253,16 +253,12 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/alerts","/watch","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
     key = os.getenv("DASHBOARD_KEY","")
     if len(key)<20: return reply("503 Service Unavailable")
-    if path=="/watch":
-        # A free scheduler calls this so Render stays awake. It says nothing about the home, so it needs no login.
-        phone_alerts.start()
-        return reply("204 No Content")
     header = env.get("HTTP_AUTHORIZATION","").encode()
     token = header[7:] if header.startswith(b"Bearer ") else b""
     master = admin = hmac.compare_digest(token,key.encode())
@@ -329,28 +325,6 @@ def handle(env,start):
         try: ask=json.loads(env["wsgi.input"].read(size))
         except ValueError: ask=None
         return reply("200 OK",{"result":login_step(ask if isinstance(ask,dict) else {})})
-    if path=="/alerts":
-        # Each person turns alerts on for their own phone. Only an owner can change what is watched.
-        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
-        if not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
-        ident=identifier(key,token)
-        if not json.loads(db("HGET",registry,ident)).get("user"): return reply("403 Forbidden")
-        size=int(env.get("CONTENT_LENGTH") or 0)
-        if not 0<size<=4096: return reply("413 Content Too Large")
-        try: ask=json.loads(env["wsgi.input"].read(size))
-        except ValueError: ask=None
-        if not isinstance(ask,dict): return reply("400 Bad Request")
-        phone_alerts.start()
-        owner=owner_login(key,token)
-        sensors=[s["name"] for s in (mocreo_live.get(8).get("list") or [])] if mocreo_ready() else []
-        result="ok"
-        if ask.get("step")!="get":
-            try: result=phone_alerts.step(ask,ident,owner,sensors)
-            except logins.Refused as error: result=str(error)
-            except Exception as error:
-                print("Alerts",type(error).__name__,flush=True)
-                result="failed"
-        return reply("200 OK",{"result":result,"owner":owner,"alerts":phone_alerts.page(owner,ask.get("phone"),sensors)})
     if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
@@ -388,7 +362,6 @@ def handle(env,start):
     if not admin and not permitted(key,token,env.get("HTTP_USER_AGENT","")):
         return reply("401 Unauthorized")
     start_channel()
-    phone_alerts.start()
     if path=="/events":
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""),site(env))
     if path=="/energy": return reply("200 OK",energy_page(env.get("QUERY_STRING","")))
@@ -1044,19 +1017,6 @@ roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
 govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device),
                            lambda:json.loads(db("HGET",looks_key,"home") or "{}"),lambda kept:db("HSET",looks_key,"home",json.dumps(kept)))
 govee_live = Background("Govee",govee_lights.read,10)
-
-# Phone alerts keep watching when no screen is open.
-import alerts
-def alert_readings(wanted):
-    """Only what someone wants alerts about. The internet explains why sensors go quiet, so temperatures need it too."""
-    return {"internet":unifi_live.get(20) if unifi_ready() else None,
-            "temps":mocreo_live.get(20) if "temps" in wanted and mocreo_ready() else None,
-            "laundry":lg_live.get(20) if "laundry" in wanted and set_up("lg") else None}
-def still_allowed(ident):
-    # A login that ran out still gets alerts, so a freezer alert isn't lost. One that was removed or logged out doesn't.
-    row=db("HGET",registry,ident)
-    return bool(row) and not json.loads(row).get("revoked")
-phone_alerts = alerts.Alerts(lambda *a:db(*a),vault,alert_readings,still_allowed)
 
 def govee_page(ask):
     """Read or change one Govee light for its own page."""
