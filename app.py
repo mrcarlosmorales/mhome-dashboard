@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.8.1"
+VERSION = "1.9.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -374,6 +374,7 @@ def handle(env,start):
         owner,services=admin or owner_login(key,token),connections()
         if owner:
             for name in LOGINS: services[name].update(login_facts(name))
+            services["lights"]["ends"]=plan_end()
         return reply("200 OK",{"owner":owner,"services":services,"version":VERSION})
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
@@ -383,7 +384,7 @@ def handle(env,start):
     if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     govee_state=govee_live.get(1) if set_up("govee") else None
-    return reply("200 OK", {"watts":watts,"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"rheem":rheem,"fans":fans_data(),
+    return reply("200 OK", {"watts":watts,"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
@@ -497,6 +498,29 @@ def lamp_config():
         except Exception as error: print("Light choices",type(error).__name__,flush=True)
     if lamps_chosen["value"]: cfg["lights"]=lamps_chosen["value"]
     return cfg
+
+# Tuya's free plan has to be renewed, and its service doesn't tell MHome when it ends. The owner saves the date.
+plan_key = "mhome:plan:v1"
+plan_saved = {"value":None,"tried":-999}
+
+def plan_end():
+    """The day the free plan ends, or "" if that can't be read right now."""
+    if not os.getenv("TUYA_LIGHTS"): return ""
+    now=time.monotonic()
+    if plan_saved["value"] is None and now-plan_saved["tried"]>60:
+        plan_saved["tried"]=now
+        try: plan_saved["value"]=db("HGET",plan_key,"tuya") or "2027-01-28"
+        except Exception as error: print("Plan date",type(error).__name__,flush=True)
+    return plan_saved["value"] or ""
+
+def save_plan(day):
+    """Save the new end date. Returns why it couldn't, or None."""
+    try: left=(date.fromisoformat(day)-date.today()).days if re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}",day) else -1
+    except (TypeError,ValueError): left=-1
+    # A renewal always ends later than today. More than two years is a slip of the keyboard.
+    if not 0<left<=731: return "date"
+    db("HSET",plan_key,"tuya",day)
+    plan_saved["value"]=day
 
 def light_ref(key, ident):
     # Stands in for the real device ID, which never leaves the server.
@@ -723,7 +747,7 @@ def read_rheem():
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
 
 # Read-only UniFi status through UniFi's official cloud API. Only GET requests are made.
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 UNIFI_API = "https://api.ui.com"
 UNIFI_RANGES = {"24h":("5m",300),"7d":("1h",3600),"30d":("1h",3600)}
@@ -1052,8 +1076,9 @@ def login_sense(email, password):
 def login_step(ask):
     """One step of logging in. Returns what the owner should see next."""
     name,step=ask.get("service"),ask.get("step")
-    if name not in LOGINS: return "failed"
+    if name not in LOGINS and (name,step)!=("lights","plan"): return "failed"
     try:
+        if step=="plan": return (save_plan(ask.get("ends")) or "ok") if name=="lights" else "failed"
         if step=="roof" and name=="govee":
             return govee_lights.roof(ask.get("light")) or "ok"
         if step=="login" and name in ("lg","govee"):

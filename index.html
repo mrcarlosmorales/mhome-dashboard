@@ -37,6 +37,8 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
 #net{position:relative;flex:none;display:grid;place-items:center;width:4.4vw;height:4.4vw;border-radius:50%;color:inherit;border:1px solid currentColor}#net svg{position:static;width:2.5vw;height:2.5vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:0;width:26%;height:26%;border-radius:50%;background:#d92d20}.app #net{display:none}
+#renew{display:flex;align-items:center;gap:1.2vw;background:#fff3d6;color:#4d3500;border-radius:1.3vw;padding:.8vw 1.4vw;margin-bottom:1.2vw}#renew[hidden],.guest #renew{display:none}#renew div{flex:1;min-width:0}#renew b{margin:0;font-size:1.6vw}#renew p{margin:.2vw 0 0;font-size:1.3vw}#renew button{flex:none;min-height:44px;font-size:1.3vw;padding:.7vw 1.4vw}#renew .quiet{background:none}.night #renew{background:#40320f;color:#ffe7b0}
+@media(max-width:760px) and (orientation:portrait){#renew{flex-wrap:wrap;gap:10px;border-radius:15px;padding:14px;margin-bottom:12px}#renew div{flex:1 0 100%}#renew b{font-size:17px}#renew p{font-size:15px;margin-top:3px}#renew button{font-size:15px;padding:10px 18px}}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
 @media(max-width:760px) and (orientation:portrait){#net{width:46px;height:46px}#net svg{width:26px;height:26px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
@@ -49,6 +51,7 @@ article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;f
 <script src="./house.js"></script>
 <header><strong>⌂ &nbsp; Home</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false" hidden>Keep screen on</button><a id="net" href="./settings.html" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
+<div id="renew" role="status" hidden><div><b></b><p></p></div><button id="renewGo">How to renew</button><button id="renewLater" class="quiet">Later</button></div>
 <main><svg id="homeart" viewBox="0 0 700 290" aria-hidden="true"></svg>
 <script>if(window.house)house.fill(document.getElementById('homeart'))</script>
 <div id="outside" hidden><div>Outside</div><b><i></i></b><div id="sky"></div></div><div id="hello"></div><div id="time"></div><div id="date"></div></main>
@@ -471,6 +474,24 @@ function showOutage(kind){
  document.body.classList.add('stale')
  if(lastGood&&el('senseCard').querySelector('b').textContent!=='—')el('senseCard').querySelector('span').textContent='Last reading'
 }
+// Tuya's free plan runs the Smart Life lights. Only an owner can renew it, so only an owner is reminded.
+let planEnds=''
+function drawRenew(){
+ const [y,m,d]=planEnds.split('-').map(Number), now=new Date(), left=Math.round((Date.UTC(y,m-1,d)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/864e5)
+ let later='';try{later=localStorage.getItem('mhome-renew-later')||''}catch(e){}
+ // Later hides it for a week, but not in the last week.
+ const box=el('renew'), waits=left>7&&later.split(' ')[0]===planEnds&&Date.now()<+later.split(' ')[1]
+ box.hidden=!planEnds||!who||who.role!=='owner'||!(left<=30)||waits
+ if(box.hidden)return
+ const day=new Date(y,m-1,d).toLocaleDateString('en-US',{month:'long',day:'numeric'})
+ const title=left<0?'Your Smart Life lights need a renewal':'Renew your Smart Life lights by '+day
+ const note=left<0?'The free plan ended '+day+'. The lights may stop working in MHome.':left===0?'The free plan ends today.':'The free plan ends in '+left+(left===1?' day.':' days.')
+ if(box.querySelector('b').textContent!==title)box.querySelector('b').textContent=title
+ if(box.querySelector('p').textContent!==note)box.querySelector('p').textContent=note
+ el('renewLater').hidden=left<=7
+}
+el('renewGo').onclick=()=>{if(active||appBar)openPage('settings','#connections');else location.href='./settings.html#connections'}
+el('renewLater').onclick=()=>{try{localStorage.setItem('mhome-renew-later',planEnds+' '+(Date.now()+7*864e5))}catch(e){}drawRenew()}
 function clearOutage(){
  failures=downSince=0;el('alert').hidden=true;document.body.classList.remove('stale')
 }
@@ -534,6 +555,7 @@ async function sense(){
  if(reply&&reply.ok&&reply.data){
  const data=reply.data, lights=Array.isArray(data.lights)?data.lights:[]
  clearOutage();lastGood=Date.now();control=data.control===true
+ planEnds=/^\d{4}-\d\d-\d\d$/.test(data.plan)?data.plan:'';drawRenew()
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
@@ -563,7 +585,7 @@ async function sense(){
  nextCheck=setTimeout(sense,20000)
 }
 applyLayout()
-window.addEventListener('storage',e=>{if(e.key==='mhome-layout')applyLayout()})
+window.addEventListener('storage',e=>{if(e.key==='mhome-layout')applyLayout();if(e.key==='mhome-renewed')sense()})
 window.addEventListener('offline',sense)
 window.addEventListener('online',sense)
 sense()

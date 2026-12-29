@@ -24,6 +24,7 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
 @media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
 .roofpick{margin:16px 0}.roofpick label{display:block;margin-bottom:6px}.roofpick select{font:inherit;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.roofpick option{color:#162f40;background:#fff}.roofpick p:empty{display:none}
+.plan{margin:16px 0;padding:14px 16px;border:1px solid var(--grid);border-radius:12px}.plan.due{border-color:#c27a00}.plan p:first-child{margin-top:0}.plan p:empty{display:none}.plan form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.plan .field input{width:190px;min-height:44px}.plan .go{margin-top:0}.plan a{display:inline-block;padding:12px 0}
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">Settings</h1></header>
@@ -51,7 +52,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.8.1'
+const version='1.9.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -158,6 +159,27 @@ function roofPicker(box,s){
  }
  const wrap=make('div',undefined,'roofpick'), note=make('p',roofNote);note.setAttribute('role','status');wrap.append(label,pick,note);box.append(wrap)
 }
+// Tuya, the company behind Smart Life, gives its free plan for a set time.
+let plan={typed:null,note:'',busy:false}
+const lasts=ends=>{const [y,m,d]=ends.split('-').map(Number), now=new Date();return Math.round((Date.UTC(y,m-1,d)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/864e5)}
+const onDay=ends=>new Date(ends+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})
+const renewSoon=s=>!!s.ends&&lasts(s.ends)<=30
+function planBox(box,s){
+ const left=lasts(s.ends), due=renewSoon(s), wrap=make('div',undefined,'plan'+(due?' due':''))
+ wrap.append(make('p',left<0?'Your free Tuya plan ended on '+onDay(s.ends)+'. Renew it to keep these lights working.':'Your free Tuya plan ends on '+onDay(s.ends)+(due?left===0?', today.':', in '+left+(left===1?' day.':' days.'):'.')))
+ wrap.append(make('p','To renew, open Tuya’s page, choose Extend Trial Period, and ask for 6 months. Tuya reviews each request, which can take a day or two. Then save the new Expiration Date here.','note'))
+ const link=make('a','Open Tuya’s renewal page');link.href='https://platform.tuya.com/cloud/products/detail?abilityId=1442730014117204014&tab=1';link.target='_blank';link.rel='noopener noreferrer'
+ const form=make('form'), field=make('label','New end date','field'), day=make('input'), save=make('button',plan.busy?'Saving…':'Save','go'), said=make('p',plan.note);said.setAttribute('role','status')
+ day.type='date';day.id='planday';day.required=true;day.value=plan.typed===null?s.ends:plan.typed;day.oninput=()=>{plan.typed=day.value};save.disabled=plan.busy;field.append(day);form.append(field,save)
+ form.onsubmit=async e=>{
+ e.preventDefault();const ends=day.value;plan={typed:ends,note:'',busy:true};draw()
+ const r=await ask('/login',{method:'POST',body:JSON.stringify({service:'lights',step:'plan',ends})}), result=r.data&&r.data.result
+ plan=result==='ok'?{typed:null,note:'Saved. MHome will remind you 30 days before.',busy:false}:{typed:ends,note:result==='date'?'Choose a date after today, within two years.':r.status===403?'Only the owner can change this.':'Couldn’t save. Try again.',busy:false}
+ if(result==='ok'){data.services.lights.ends=ends;try{localStorage.setItem('mhome-renewed',ends+' '+Date.now())}catch(e){}}
+ draw()
+ }
+ wrap.append(link,form,said);box.append(wrap)
+}
 function lightPicker(box){
  if(!picks){
  const b=make('button','Choose lights','go');b.onclick=async()=>{
@@ -257,22 +279,27 @@ function fansSetup(box){
  const b=make('button','Fan setup on this device','go');b.onclick=()=>app.postMessage('open');box.append(b)
  }else box.append(make('p',inApp?'Update the MHome app to set up fans here.':'To add or change a Bond Bridge, open this page in the MHome app on an iPhone or iPad on your home Wi-Fi.'))
 }
+let drawn=false
 function draw(){
  if(!data)return
  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id)), rows=[]
+ // Coming from the reminder on Home, show what to do right away.
+ const guide=!drawn&&inside()==='connections'&&renewSoon(data.services.lights||{})
+ if(guide)open.add('lights')
+ drawn=drawn||inside()==='connections'
  const all=Object.entries(kinds).map(([id,k])=>[id,k,data.services[id]||{state:'off'}])
  const bad=all.filter(([id,,s])=>!isGood(id,s)&&s.state!=='off'&&s.state!=='loading')
  el('overall').textContent=bad.length?bad.map(([,k])=>k.name).join(', ')+(bad.length===1?' needs':' need')+' attention':all.filter(([id,,s])=>isGood(id,s)).length+' connected'
  for(const [id,k,s] of all){
  const d=make('details'), sum=make('summary',undefined,'row'), t=make('span',undefined,'t'), icon=make('span',k.icon,'i'), box=make('div',undefined,'more'), dl=make('dl');d.dataset.id=id;d.open=open.has(id);icon.setAttribute('aria-hidden','true')
  t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
- sum.append(icon,t,make('span',label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)?'':' bad')))
+ sum.append(icon,t,make('span',isGood(id,s)&&renewSoon(s)?'Renew soon':label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)&&!renewSoon(s)?'':' bad')))
  const facts=[['Updates',k.every],['MHome can',k.can]]
  if(data.owner)facts.push(keyed[id]?[keyed[id],'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
  if(data.owner&&s.since)facts.push(['Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
  box.append(dl)
- if(id==='lights'&&data.owner&&s.state!=='off')lightPicker(box)
+ if(id==='lights'&&data.owner&&s.state!=='off'){if(s.ends)planBox(box,s);lightPicker(box)}
  if(id==='fans')fansSetup(box)
  if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)
  if(logins.includes(id)&&data.owner)loginSetup(box,id,k,s)
@@ -280,6 +307,7 @@ function draw(){
  d.append(sum,box);rows.push(d)
  }
  el('services').replaceChildren(...rows)
+ if(guide)rows.find(d=>d.dataset.id==='lights').scrollIntoView()
  el('foot').textContent='Logins and keys are never shown here.'
 }
 async function load(){
@@ -294,7 +322,7 @@ async function load(){
  if(r.data){
  fails=0;warn('');data=r.data;about();el('manage').hidden=!data.owner
  // Don't redraw under someone who is choosing lights.
- if(!picks&&!log.id&&!log.busy)draw()
+ if(!picks&&!log.id&&!log.busy&&!plan.busy&&plan.typed===null)draw()
  timer=setTimeout(load,Object.values(data.services).some(s=>s.state==='loading')?4000:60000);return
  }
  if(r.status===401){data=null;el('services').replaceChildren();el('overall').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
