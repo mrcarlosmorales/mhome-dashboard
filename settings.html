@@ -52,7 +52,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.9.0'
+const version='1.10.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -133,7 +133,7 @@ const kinds={
  govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change colors and effects',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  lg:{icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
  lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
- fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'View only',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
+ fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'Buttons in the iPhone and iPad app, view only elsewhere',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
  mocreo:{icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
  unifi:{icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
 }

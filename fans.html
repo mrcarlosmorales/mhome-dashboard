@@ -12,7 +12,10 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 #tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:14px 0}
 .tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
 .tile{display:flex;gap:14px;align-items:center;min-height:92px}.tile svg{flex:none;width:40px;height:40px;color:var(--soft);opacity:.6}.tile.on svg{color:var(--accent);opacity:1}.tile h2{overflow-wrap:anywhere}.tile.on b{color:var(--accent)}.tile div{min-width:0}
-a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:.55}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim .tile h2+b,.dim .tile small,.dim .tile b,.dim .tile svg{opacity:.55}
+.tile.keys{align-items:flex-start}.tile.keys>div{flex:1}.press{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.press button,details.time summary{min-height:44px;min-width:44px;padding:0 13px;border:1px solid var(--grid);border-radius:12px;background:var(--hover);color:var(--ink);font:600 16px/1 -apple-system,Arial,sans-serif;cursor:pointer}.press button:active{background:var(--tint)}.press button:disabled{opacity:.5}.press button.now{background:var(--accent);border-color:var(--accent);color:var(--card)}.speeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}.speeds button{padding:0}
+details.time{margin-top:8px}details.time summary{display:inline-flex;align-items:center;font-weight:500;color:var(--soft)}.said{color:var(--soft);font-size:14px;margin:10px 0 0}.said.bad{color:#b3261e;font-weight:600}.night .said.bad{color:#ffb4a1}button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.note{color:var(--soft);font-size:14px;margin:8px 0 0}
 @media(prefers-reduced-motion:no-preference){.tile.on svg{animation:turn 4s linear infinite}.dim .tile.on svg{animation:none}@keyframes turn{to{transform:rotate(360deg)}}}
 @media(max-width:640px){body{padding:12px 14px 30px}}
 </style>
@@ -22,9 +25,13 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:
 <div id="tiles"></div>
 <p class="note" id="when"></p>
 <p class="note">Fans update while the MHome app is open on your home Wi-Fi. This is what Bond last sent to each fan, so it can be wrong if someone uses the fan’s own remote.</p>
+<p class="note" id="how" hidden>The buttons work at home and away. They need the Bond app and the “MHome Fan” shortcut on this device, which may show for a moment when you tap. Away from home, the reading here doesn’t change until MHome is next open on your home Wi-Fi.</p>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+// Only the iPhone and iPad app can press fan buttons. It asks the Bond app, so this works away from home.
+const remote=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.fan
+const said=new Map, timers=new Set;let pressing=false
 let timer, run=0, fails=0, last=null
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.top>=f.speed?' of '+f.top:''):'On':f.on===false?'Off':'Unknown'
@@ -32,14 +39,40 @@ const blades='<svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor"><p
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
 if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
 function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const clock=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+const answers={canceled:'Canceled. Nothing was sent.',failed:'That didn’t go through. Check that the “MHome Fan” shortcut is set up on this device, and that this fan has that button in the Bond app.',missing:'Couldn’t open the Shortcuts app on this device.',busy:'Still sending the last one. Try again in a moment.',unsure:'Shortcuts didn’t confirm that. Check the fan, and check that the “MHome Fan” shortcut is set up on this device.'}
+async function press(f,button){
+ if(pressing)return
+ pressing=true;said.set(f.name,{text:'Sending '+button+'…'});draw()
+ let answer='unsure'
+ try{answer=await remote.postMessage({fan:f.name,button})}catch(e){answer='failed'}
+ pressing=false
+ said.set(f.name,answer==='sent'?{text:button+' sent to Bond at '+clock(Date.now())+'.',at:Date.now()/1000}:{text:answers[answer]||answers.unsure,bad:answer!=='canceled'})
+ draw()
+}
+function keys(f){
+ const box=make('div'), key=(text,button,label)=>{const b=make('button',text);b.type='button';b.disabled=pressing;b.dataset.key=f.name+'|'+button;b.setAttribute('aria-label',f.name+', '+(label||button));b.onclick=()=>press(f,button);return b}
+ const main=make('div',undefined,'press');main.append(key('Power','Power'));if(typeof f.light==='boolean')main.append(key('Light','Light'))
+ const speeds=make('div',undefined,'press speeds'), top=Math.min(9,f.top>0?f.top:6)
+ for(let n=1;n<=top;n++){const b=key(String(n),'Speed '+n);if(f.on===true&&!f.breeze&&f.speed===n)b.classList.add('now');speeds.append(b)}
+ const time=make('details',undefined,'time'), row=make('div',undefined,'press');time.open=timers.has(f.name);time.append(make('summary','Timer'),row)
+ time.ontoggle=()=>{time.open?timers.add(f.name):timers.delete(f.name)}
+ for(const h of [2,4,8])row.append(key(h+' hours',h+' Hour','turn off after '+h+' hours'))
+ box.append(main,speeds,time)
+ const s=said.get(f.name);if(s){const p=make('p',s.text,'said'+(s.bad?' bad':''));p.setAttribute('role','status');box.append(p)}
+ return box
+}
 function draw(){
+ const held=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.key
  const list=last&&last.list||[]
  el('tiles').replaceChildren(...list.map(f=>{
  const t=make('div',undefined,'tile'+(f.on===true?' on':'')), d=make('div');t.innerHTML=blades
  d.append(make('h2',f.name));if(f.room&&f.room!==f.name)d.append(make('small',f.room))
  d.append(make('b',fanStatus(f)));if(typeof f.light==='boolean')d.append(make('small',f.light?'Light on':'Light off'))
+ if(remote){t.classList.add('keys');d.append(keys(f))}
  t.append(d);return t
  }))
+ if(held){const b=[...document.querySelectorAll('[data-key]')].find(b=>b.dataset.key===held);if(b)b.focus()}
  if(!list.length){el('when').textContent=last?'No fans found.':'No reading yet. In the MHome app at home, open Settings, then Connections, then Fans.';return}
  const d=new Date(last.seen*1000), age=Math.max(0,Math.round((Date.now()-d)/60000))
  el('tiles').classList.toggle('dim',age>5)
@@ -55,12 +88,13 @@ async function load(){
  status=res.status;if(res.ok)next=await res.json()
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
- if(next){fails=0;last=next.fans;warn('');draw();timer=setTimeout(load,30000);return}
+ if(next){fails=0;last=next.fans;for(const [n,s] of said)if(s.at&&last&&last.seen>s.at+15)said.delete(n);warn('');draw();timer=setTimeout(load,30000);return}
  if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(last)draw()
  if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)
 }
+el('how').hidden=!remote
 load()
 </script>
 </body></html>
