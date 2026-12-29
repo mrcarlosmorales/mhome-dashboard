@@ -37,6 +37,9 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
 @media(max-width:760px) and (orientation:portrait){#net{width:46px;height:46px}#net svg{width:26px;height:26px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
+/* One compact block beside the clock. */
+#outside{position:absolute;left:32vw;top:5.4vw;line-height:1.2}#outside[hidden],.guest #outside{display:none}#outside b{display:block;font-size:4vw;line-height:1.15;font-weight:600;margin:0}#outside b i{font-style:normal}
+@media(max-width:760px) and (orientation:portrait){#outside{left:auto;right:18px;top:auto;text-align:right}#outside b{font-size:28px}}
 main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak{fill:#4f8f4a}main .bush{fill:#356f47}main .grass{fill:#6f9a58}main .fence{fill:#f3f1ea}main .rail{stroke:#cfcdc4;stroke-width:1.5;fill:none}main .wall{fill:#e3d6c8}main .wall2{fill:#cfc1b2}main .roof{fill:#46525d}main .trim{fill:#262f37}main .shade{fill:#8f8377}main .door{fill:#f1ece4}main .shut{fill:#20262c}main .win{fill:#a9cbd8}main .lamp{fill:#e9dfc4}main .drive{fill:#c9c4ba}main .walk{fill:#c79f86}
 .night main .far{fill:#2c4a55}.night main .pine{fill:#1d4640}.night main .palm{fill:#275240}.night main .oak{fill:#2a5642}.night main .bush{fill:#214a3d}.night main .grass{fill:#2c5244}.night main .fence{fill:#a9b2bb}.night main .rail{stroke:#8893a0}.night main .wall{fill:#b9ab9d}.night main .wall2{fill:#94897f}.night main .roof{fill:#26323e}.night main .trim{fill:#141c24}.night main .shade{fill:#6b5a45}.night main .door{fill:#c4bdb3}.night main .win{fill:#ffd874}.night main .lamp{fill:#ffe28a;filter:drop-shadow(0 0 6px #ffcf5a)}.night main .drive{fill:#77797c}.night main .walk{fill:#8a7365}
 </style>
@@ -64,7 +67,7 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <g class="bush"><circle cx="470" cy="236" r="9"/><circle cx="486" cy="238" r="8"/><circle cx="560" cy="238" r="8"/><circle cx="576" cy="236" r="9"/></g>
 <path d="M664 262l3-74h9l5 74z" fill="#6d5a48"/><g class="oak"><circle cx="672" cy="150" r="34"/><circle cx="642" cy="172" r="24"/><circle cx="700" cy="176" r="28"/><circle cx="668" cy="190" r="24"/></g>
 </svg>
-<div id="hello"></div><div id="time"></div><div id="date"></div></main>
+<div id="outside" hidden><div>Outside</div><b><i></i></b><div id="sky"></div></div><div id="hello"></div><div id="time"></div><div id="date"></div></main>
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
@@ -288,6 +291,74 @@ function drawClimate(r){
  card.querySelector('span').textContent=list.length>1?list.map(t=>t.name+' '+(t.online?(t.mode==='Off'?'off':doing[t.doing]||'').toLowerCase():'offline')).join(' · ')
   :first?[first.mode==='Off'?'Off':doing[first.doing],set(first)?'Set to '+set(first):'',first.comfort].filter(Boolean).join(' · '):r?problems[r.state]||'ecobee unavailable':''
 }
+// From the National Weather Service: its name for the sky, then what to show by day and by night.
+const skies={skc:['☀️','Sunny','🌙','Clear'],few:['🌤️','Mostly sunny','🌙','Mostly clear'],sct:['⛅','Partly cloudy','☁️'],bkn:['🌥️','Mostly cloudy','☁️'],ovc:['☁️','Cloudy'],rain:['🌧️','Rain'],rain_showers:['🌦️','Showers','🌧️'],rain_showers_hi:['🌦️','Showers','🌧️'],tsra:['⛈️','Thunderstorm'],tsra_sct:['⛈️','Thunderstorm'],tsra_hi:['⛈️','Thunderstorm'],fog:['🌫️','Fog'],haze:['🌫️','Haze'],smoke:['🌫️','Smoke'],dust:['🌫️','Dust'],hot:['☀️','Hot','🌙'],cold:['🥶','Cold'],snow:['🌨️','Snow'],blizzard:['🌨️','Blizzard'],sleet:['🌨️','Sleet'],fzra:['🌧️','Freezing rain'],rain_snow:['🌨️','Rain and snow'],rain_sleet:['🌨️','Sleet'],snow_sleet:['🌨️','Sleet'],rain_fzra:['🌧️','Freezing rain'],snow_fzra:['🌨️','Freezing rain'],tornado:['🌪️','Tornado'],hurricane:['🌀','Hurricane'],tropical_storm:['🌀','Tropical storm']}
+function drawOutside(o){
+ const box=el('outside'), [icon,name,dark,darkName]=o&&skies[o.sky]||['🌡️','']
+ box.hidden=!o
+ if(box.hidden)return
+ box.querySelector('i').textContent=(o.night&&dark||icon)+' '+Math.round(o.temp)+'°F'
+ el('sky').textContent=o.night&&darkName||name
+}
+// This device asks the National Weather Service itself, so where it is never goes to MHome's server and is never saved.
+const weatherApi='https://api.weather.gov'
+let outside=null, outsideDue=0, outsideRun=0, stations=null
+function placeOn(){try{return localStorage.getItem('mhome-place')!=='off'}catch(e){return true}}
+function usePlace(on){
+ try{if(on)localStorage.removeItem('mhome-place');else localStorage.setItem('mhome-place','off')}catch(e){}
+ outsideRun++;outsideDue=0;if(!on){outside=stations=null;drawOutside(null)}else showOutside()
+}
+async function findPlace(){
+ const app=window.webkit&&window.webkit.messageHandlers
+ // An older version of the app can't ask for the location.
+ if(app&&app.page)return app.place?app.place.postMessage(true):null
+ if(!navigator.geolocation)return null
+ return new Promise(done=>navigator.geolocation.getCurrentPosition(p=>done([p.coords.latitude,p.coords.longitude]),e=>{
+ // Remember a "no", so this doesn't ask again. Settings can turn it back on.
+ if(e.code===1)try{localStorage.setItem('mhome-place','off')}catch(x){}
+ done(null)
+ },{maximumAge:1800000,timeout:30000}))
+}
+async function weather(path){
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),15000)
+ try{
+ const r=await fetch(weatherApi+path,{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal})
+ if(!r.ok)throw Error('Weather '+r.status)
+ return await r.json()
+ }finally{clearTimeout(limit)}
+}
+function readOutside(data){
+ const now=data&&data.properties||{}, value=now.temperature&&now.temperature.value, seen=Date.parse(now.timestamp)
+ // An old reading is worse than none.
+ if(typeof value!=='number'||Math.abs(value)>60||!(Math.abs(Date.now()-seen)<7200000))return null
+ const [,time,sky]=/\/(day|night)\/([a-z_]+)/.exec(now.icon||'')||[]
+ return {temp:value*9/5+32,seen,sky:(sky||'').replace(/^wind_/,''),night:time==='night'}
+}
+function noOutside(){outsideRun++;outsideDue=0;outside=stations=null;drawOutside(null)}
+async function showOutside(){
+ if(outside&&Date.now()-outside.seen>7200000){outside=null;drawOutside(null)}
+ if(!placeOn()||document.hidden||Date.now()<outsideDue)return
+ const id=++outsideRun;outsideDue=Date.now()+120000
+ try{
+ const place=await findPlace()
+ if(id!==outsideRun||!place)return
+ // Two decimals is about half a mile, which is plenty for weather.
+ const spot=place.map(n=>+n.toFixed(2)).join(',')
+ if(!stations||stations.spot!==spot){
+ const near=await weather('/points/'+spot+'/stations')
+ stations={spot,list:near.features.slice(0,5).map(f=>String(f.properties.stationIdentifier)).filter(s=>/^[A-Z0-9]{3,8}$/.test(s))}
+ }
+ let best=null
+ for(const s of stations.list){
+ let found=null;try{found=readOutside(await weather('/stations/'+s+'/observations/latest'))}catch(e){}
+ if(id!==outsideRun)return
+ // The nearest station gives the temperature. If it leaves out the sky, the next one fills that in.
+ if(found)best=best?found.sky?{...best,sky:found.sky,night:found.night}:best:found
+ if(best&&best.sky)break
+ }
+ if(best){outside=best;outsideDue=Date.now()+600000;drawOutside(best)}
+ }catch(e){}
+}
 function readAt(seconds){
  const d=new Date(seconds*1000)
  return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', ')+clock(d)
@@ -410,7 +481,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -430,6 +501,7 @@ async function sense(){
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
  drawClimate(data.climate)
+ showOutside()
  drawInternet(data.internet)
  drawTemps(data.temps)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
@@ -441,7 +513,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun

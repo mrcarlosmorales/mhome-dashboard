@@ -34,6 +34,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <a class="row link" id="manage" href="./devices.html" target="_top" hidden><span class="i" aria-hidden="true">👥</span><span class="t"><b>Manage access</b><small>People, invitations and paired displays</small></span></a></div>
 <div class="list"><a class="row link" href="#about"><span class="i" aria-hidden="true">ℹ️</span><span class="t"><b>About</b><small id="short"></small></span></a></div>
 <div class="list"><button class="row" id="awake" role="switch" aria-checked="false" hidden><span class="i" aria-hidden="true">☀️</span><span class="t"><b>Keep screen on</b><small id="awakeNote">While the dashboard is open on this device</small></span><span class="switch" aria-hidden="true"></span></button>
+<button class="row" id="place" role="switch" aria-checked="false" hidden><span class="i" aria-hidden="true">🌤️</span><span class="t"><b>Outside temperature</b><small id="placeNote">For where this device is. MHome doesn’t save your location</small></span><span class="switch" aria-hidden="true"></span></button>
 <div class="row" style="cursor:default"><span class="i" aria-hidden="true">📱</span><span class="t"><b id="me">This device</b><small id="how"></small></span></div></div>
 <button class="go plain" id="leave" hidden></button>
 </div>
@@ -274,7 +275,7 @@ el('leave').onclick=async()=>{
  // A display needs a new code to come back, so check first.
  if(!who&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to disconnect';return}
  if(parent!==window)try{parent.disconnect();return}catch(e){}
- for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who','mhome-awake'])s.removeItem(k)
+ for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who','mhome-awake','mhome-place'])s.removeItem(k)
  b.disabled=true
  if(who)await Promise.race([fetch(api+'/auth/logout',{method:'POST',body:'{}',headers:{Authorization:'Bearer '+token},cache:'no-store',keepalive:true}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
  location.href='./'
@@ -294,6 +295,23 @@ el('awake').onclick=()=>{
  }catch(e){warn('This device can’t save that setting.')}
  awake()
 }
-awake();page();about();load()
+// Each device asks for permission to use its location, so this is chosen on each one.
+function place(){
+ const app=window.webkit&&window.webkit.messageHandlers, can=app&&app.page?!!app.place:'geolocation' in navigator
+ el('place').hidden=!token;el('place').disabled=!can
+ el('place').setAttribute('aria-checked',can&&localStorage.getItem('mhome-place')!=='off')
+ if(!can)el('placeNote').textContent=app&&app.page?'Needs the latest MHome app':'Not available in this browser'
+ else if(app&&app.page)return
+ else if(navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='denied')el('placeNote').textContent='Location is blocked for MHome in this browser’s settings'}).catch(()=>{})
+}
+el('place').onclick=()=>{
+ const on=el('place').getAttribute('aria-checked')!=='true'
+ try{
+ if(on)localStorage.removeItem('mhome-place');else localStorage.setItem('mhome-place','off')
+ if(parent!==window)parent.usePlace(on)
+ }catch(e){warn('This device can’t save that setting.')}
+ place()
+}
+awake();place();page();about();load()
 </script>
 </body></html>
