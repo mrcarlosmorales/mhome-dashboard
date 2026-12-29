@@ -141,7 +141,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -168,7 +168,16 @@ def handle(env,start):
         why=switch_light(ask["light"],ask.get("name"),ask["on"])
         if not why: announce()
         return reply("200 OK",{"ok":not why,"why":why,"lights":lamp_cache})
-    if path not in ("/sense","/events","/internet","/energy","/water"):
+    if path=="/fans" and env["REQUEST_METHOD"]=="POST":
+        # Bond only answers on the home Wi-Fi, so the MHome app passes along what it read there.
+        if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+        size=int(env.get("CONTENT_LENGTH") or 0)
+        if not 0<size<=8192: return reply("413 Content Too Large")
+        try: fans=clean_fans(json.loads(env["wsgi.input"].read(size)))
+        except ValueError: fans=None
+        if fans is None: return reply("400 Bad Request")
+        return reply("200 OK",{"fans":save_fans(fans)})
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -209,15 +218,61 @@ def handle(env,start):
         return stream(start,token,key,env.get("HTTP_USER_AGENT",""),site(env))
     if path=="/energy": return reply("200 OK",energy_page(env.get("QUERY_STRING","")))
     if path=="/water": return reply("200 OK",water_page())
+    if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
-    return reply("200 OK", {"watts":watts,"lights":lights,"control":True,"rheem":rheem,
+    return reply("200 OK", {"watts":watts,"lights":lights,"control":True,"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None})
+
+# The last fan reading the app passed along. It is kept in the database so a restart doesn't lose it.
+fans_key = "mhome:fans:v1"
+fans_lock = threading.Lock()
+fans_state = {"value":None,"saved":None,"wrote":-999,"tried":-999}
+
+def clean_fans(ask):
+    """Keep only the expected fields. Returns None if the reading doesn't look right."""
+    rows=ask.get("fans") if isinstance(ask,dict) else None
+    if not isinstance(rows,list) or len(rows)>20: return None
+    fans=[]
+    for row in rows:
+        if not isinstance(row,dict) or not isinstance(row.get("name"),str): return None
+        fan={k:" ".join(str(row.get(k) or "").split())[:40] for k in ("name","room")}
+        fan["name"]=fan["name"] or "Fan"
+        for k in ("on","light","breeze"): fan[k]=row.get(k) if isinstance(row.get(k),bool) else None
+        for k in ("speed","top"): fan[k]=row.get(k) if type(row.get(k)) is int and 0<=row[k]<=100 else None
+        fans.append(fan)
+    return fans
+
+def fans_data():
+    with fans_lock:
+        now=time.monotonic()
+        if fans_state["value"] is None and now-fans_state["tried"]>60:
+            fans_state["tried"]=now
+            try:
+                row=db("HGET",fans_key,"home")
+                if row: fans_state["value"]=json.loads(row)
+                else: fans_state["tried"]=float("inf")
+            except Exception as error: print("Fans read",type(error).__name__,flush=True)
+        return fans_state["value"]
+
+def save_fans(fans):
+    with fans_lock:
+        now=time.monotonic()
+        value=fans_state["value"]={"list":fans,"seen":int(time.time())}
+        # Save changes, but at most every 10 seconds, and otherwise every 5 minutes, to save database commands.
+        since=now-fans_state["wrote"]
+        if since>(10 if fans!=fans_state["saved"] else 300):
+            fans_state["wrote"]=now
+            try:
+                db("HSET",fans_key,"home",json.dumps(value))
+                fans_state["saved"]=fans
+            except Exception as error: print("Fans save",type(error).__name__,flush=True)
+        return value
 
 # Only read the five switches configured in the server environment.
 import hashlib

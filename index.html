@@ -34,8 +34,8 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
-.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}#netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
+article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
+@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}section:has(#fansCard[hidden]) #netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
 </style>
 <header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
@@ -66,8 +66,8 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 </form></div>
 <script>
 const el=id=>document.getElementById(id)
-// Tesla and Fans are hidden until connected. Add [id,title] here to show a card.
-document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'">'+n+'<b>—</b><span>Not connected</span></article>').join('')
+// Tesla is hidden until connected, and Fans until the app shares a reading. Add [id,title] here to show a card.
+document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let lock,active=false
 function tick(){
  const d=new Date(),h=d.getHours()
@@ -255,6 +255,28 @@ function drawTemps(r){
  box.appendChild(tile)
  }
 }
+const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.top>=f.speed?' of '+f.top:''):'On':f.on===false?'Off':'Unknown'
+let fanSeen=0, fanSent='', fanNext=0
+function drawFans(r){
+ const card=el('fansCard'), list=r&&r.list||[], note=card.querySelector('span')
+ card.hidden=!list.length;fanSeen=r?r.seen:0
+ if(!list.length)return
+ const on=list.filter(f=>f.on===true), age=Math.max(0,Math.round((Date.now()/1000-r.seen)/60)), old=age>5
+ card.querySelector('b').textContent=on.length?on.length+' of '+list.length+' on':list.every(f=>f.on===false)?'All off':'Unknown'
+ note.textContent=old?'Last read '+readAt(r.seen)+(age<120?' · '+age+' min ago':age<2880?' · '+Math.floor(age/60)+' hours ago':''):on.length?on.map(f=>(f.room||f.name)+' '+fanStatus(f).toLowerCase()).slice(0,2).join(' · ')+(on.length>2?' · +'+(on.length-2)+' more':''):'Read '+readAt(r.seen)
+ note.classList.toggle('warn',old)
+}
+// The MHome app calls this with each reading while it's open on the home Wi-Fi.
+async function shareFans(fans){
+ const token=key, body=JSON.stringify({fans}), now=Date.now()
+ if(!token||now<fanNext&&(body===fanSent||!fanSent))return
+ fanSent=body;fanNext=now+60000
+ try{
+ const reply=await timed(api+'/fans',{method:'POST',headers:{Authorization:'Bearer '+token},body,redirect:'error'},30000)
+ if(!reply.ok)throw 0
+ if(key===token)drawFans(reply.data.fans)
+ }catch(e){fanSent='';fanNext=Date.now()+30000}
+}
 function drawSense(watts,label){
  const card=el('senseCard')
  card.querySelector('b').textContent=watts
@@ -296,7 +318,7 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['netCard','internet','Internet']]){
+for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
  // In display mode, open over the dashboard so fullscreen and the silent loop keep running.
@@ -321,7 +343,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -342,12 +364,13 @@ async function sense(){
  drawRheem(data.rheem)
  drawInternet(data.internet)
  drawTemps(data.temps)
+ if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else drawSense('—','Sense unavailable')
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun
