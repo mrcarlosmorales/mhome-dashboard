@@ -17,7 +17,7 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .more{padding:0 18px 18px 62px}.more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.more dt{color:var(--soft)}.more dd{margin:0}.more p{font-size:15px;margin:12px 0 0}.note{color:var(--soft);font-size:14px}
 .go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
 .pick{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--grid)}.pick input[type=checkbox]{width:24px;height:24px;accent-color:#12685d;flex:none}.pick input[type=text]{flex:1;min-width:0;font:16px Arial;padding:9px 11px;border:1px solid var(--grid);border-radius:9px;background:var(--page);color:var(--ink)}.pick input[type=text]:disabled{border-color:transparent;background:none;opacity:.75}.pick small{color:var(--soft)}
-.field{display:block;font-size:14px;color:var(--soft);margin-top:12px}.field input{display:block;width:100%;max-width:340px;font:16px Arial;padding:11px 12px;margin-top:4px;border:1px solid var(--soft);border-radius:10px;background:var(--page);color:var(--ink)}.field .code{font:600 24px Arial;letter-spacing:5px;width:190px}
+.field{display:block;font-size:14px;color:var(--soft);margin-top:12px}.field input{display:block;width:100%;max-width:340px;font:16px Arial;padding:11px 12px;margin-top:4px;border:1px solid var(--soft);border-radius:10px;background:var(--page);color:var(--ink)}.show{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}.show input{width:18px;height:18px}.field .code{font:600 24px Arial;letter-spacing:5px;width:190px}
 .sort{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 8px 0 18px;background:var(--card)}.sort span{flex:1;min-width:0;overflow-wrap:anywhere}.sort button{border:0;background:none;color:var(--soft);font-size:24px;width:52px;height:52px;padding:0;cursor:grab;touch-action:none}.sort.held{background:var(--hover);box-shadow:0 3px 14px #0003;position:relative;z-index:1}#arrange h2{margin:20px 0 -4px 4px;font-size:16px}
 .switch{flex:none;width:52px;height:32px;border-radius:16px;background:#8596a1;position:relative;transition:background .2s}.switch:after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}[aria-checked=true] .switch{background:#12685d}[aria-checked=true] .switch:after{transform:translateX(20px)}.row:disabled{cursor:default}.row:disabled .switch{opacity:.4}@media(prefers-reduced-motion:reduce){.switch,.switch:after{transition:none}}@media(forced-colors:active){.switch{border:1px solid}.switch:after{background:ButtonText}}
 .hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
@@ -49,7 +49,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.3'
+const version='1.3.1'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -175,7 +175,7 @@ function lightPicker(box){
 // The password goes to the service once, over a secure connection, and is never kept. What is typed stays only in the form.
 const logins=['sense','rheem','ecobee']
 let log={id:'',step:'',busy:false}, notes={}
-const why={login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',render:'Delete its email and password in Render first.'}
+const why={blocked:'ecobee has paused logins to this account after too many tries. Wait a few hours, or reset the password at ecobee.com.',robot:'ecobee wants a robot check that MHome can’t do. Your password may be fine.',refused:'ecobee turned away MHome’s server. Your password may be fine.',login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',render:'Delete its email and password in Render first.'}
 async function sendLogin(id,body,form){
  log.busy=true;notes={}
  for(const n of form.elements)n.disabled=true
@@ -198,9 +198,10 @@ function loginSetup(box,id,k,s){
  form.append(go,stop);box.append(form)
  }else if(log.id===id){
  box.append(make('p','Use your '+k.name+' login. MHome uses it once to connect and doesn’t save the password.'+(id==='ecobee'?' ecobee may text you a code.':'')))
- const email=field('loginEmail','Email',{type:'email',autocomplete:'off',maxLength:200}), pass=field('loginPass','Password',{type:'password',autocomplete:'off',maxLength:200})
+ const email=field('loginEmail','Email',{type:'email',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:200}), pass=field('loginPass','Password',{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:200})
+ const show=make('label','','show'), tick=make('input');tick.type='checkbox';tick.onchange=()=>{pass.type=tick.checked?'text':'password'};show.append(tick,' Show password');form.append(show)
  go.textContent='Log in'
- form.onsubmit=e=>{e.preventDefault();const body={step:'login',email:email.value,password:pass.value};pass.value='';sendLogin(id,body,form)}
+ form.onsubmit=e=>{e.preventDefault();const body={step:'login',email:email.value,password:pass.value};pass.value='';pass.type='password';sendLogin(id,body,form)}
  form.append(go,stop);box.append(form)
  }else{
  const again=s.state!=='off'

@@ -3,7 +3,7 @@
 ecobee no longer gives out developer keys, so this signs in the way its website does. Nothing here can
 change a thermostat: it only asks for permission to read, and the only thermostat request is a GET.
 """
-import base64, hashlib, json, secrets, threading, time
+import base64, hashlib, json, re, secrets, threading, time
 from urllib.parse import parse_qs, urljoin, urlsplit
 import requests
 from logins import NotConnected, Refused
@@ -74,6 +74,7 @@ class Ecobee:
         self.access, self.until = "", 0
         self.refresh = ""
         self.waiting = None
+        self.shown, self.status = "", 0
 
     def forget(self):
         with self.lock:
@@ -94,9 +95,11 @@ class Ecobee:
                     "scope":SCOPE,"code_challenge":challenge,"code_challenge_method":"S256"}))
                 if "/u/login/identifier" not in page: raise ValueError("Sign-in page")
                 page = self.send(web,page,{"username":email})
-                if "/u/login/password" not in page: raise Refused("login")
+                if "/u/login/password" not in page: raise Refused(self.why("email"))
+                # Don't send the password when ecobee wants a person to prove they're not a robot.
+                if self.robot(): raise Refused("robot")
                 page = self.send(web,page,{"username":email,"password":password})
-                if "/u/login/" in page: raise Refused("login")
+                if "/u/login/" in page: raise Refused(self.why("password"))
                 return self.next(web,page,verifier)
             except Refused as error: return self.report(str(error))
             except Exception as error: return self.report("failed",error)
@@ -122,12 +125,25 @@ class Ecobee:
         print("ecobee sign-in",why,type(error).__name__ if error else "",flush=True)
         return why
 
+    def robot(self):
+        return bool(re.search(r"data-captcha-(sitekey|provider)=",self.shown))
+
+    def why(self, step):
+        """Why ecobee stayed on its sign-in page. Only its own error names are logged, never what was typed."""
+        codes = [c[:60] for c in re.findall(r'data-error-code="([a-z0-9_-]+)"',self.shown)][:3]
+        print("ecobee refused the",step,self.status,*codes,"robot check" if self.robot() else "",flush=True)
+        if any("blocked" in c or "too-many" in c for c in codes): return "blocked"
+        if any("wrong" in c for c in codes): return "login"
+        return "robot" if self.robot() or any("captcha" in c for c in codes) else "login"
+
     def follow(self, web, response):
         """Where ecobee's sign-in goes next. Never opens anything outside auth.ecobee.com."""
         url = response.url
         for _ in range(10):
             if not response.is_redirect:
-                if response.status_code>=500 or response.status_code in (403,429): raise ValueError("Sign-in "+str(response.status_code))
+                if response.status_code>=500 or response.status_code in (403,429): raise Refused("blocked" if response.status_code==429 else "refused" if response.status_code==403 else "failed")
+                # Without scripts, which mention robot checks even when there is none.
+                self.shown, self.status = re.sub(r"<(script|style)[\s\S]*?</\1>","",response.text or ""), response.status_code
                 return url
             url = urljoin(url,response.headers["Location"])
             if not url.startswith(AUTH+"/"): return url
