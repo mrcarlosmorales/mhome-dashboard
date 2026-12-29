@@ -141,7 +141,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -157,6 +157,17 @@ def handle(env,start):
         me=people.owner(key,token) if path in accounts.ADMIN and not master else None
         return reply(*people.handle(path,key,token,master,me,env["wsgi.input"].read(size).decode("utf-8","replace"),
                                     env.get("HTTP_USER_AGENT",""),site(env)))
+    if path=="/light":
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        # Anyone who can see the dashboard can switch the lights.
+        if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+        try: ask=json.loads(env["wsgi.input"].read(min(512,int(env.get("CONTENT_LENGTH") or 0))))
+        except ValueError: ask=None
+        if not isinstance(ask,dict) or type(ask.get("light")) is not int or type(ask.get("on")) is not bool:
+            return reply("400 Bad Request")
+        why=switch_light(ask["light"],ask.get("name"),ask["on"])
+        if not why: announce()
+        return reply("200 OK",{"ok":not why,"why":why,"lights":lamp_cache})
     if path not in ("/sense","/events","/internet","/energy","/water"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
@@ -204,7 +215,7 @@ def handle(env,start):
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
-    return reply("200 OK", {"watts":watts,"lights":lights,"rheem":rheem,
+    return reply("200 OK", {"watts":watts,"lights":lights,"control":True,"rheem":rheem,
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None})
 
@@ -217,24 +228,66 @@ lamp_next = token_until = 0
 tuya_token = ""
 status_only = False
 
-def tuya_get(cfg, path, token=""):
+lamp_codes = {}
+switched = []
+
+class LightDenied(ValueError): pass
+
+def tuya_get(cfg, path, token="", command=None):
+    # Everything is a GET except the one on or off command sent by switch_light.
+    body = json.dumps(command).encode() if command else b""
     stamp = str(int(time.time()*1000))
-    signed = cfg["client"] + token + stamp + "GET\n" + hashlib.sha256(b"").hexdigest() + "\n\n" + path
+    signed = cfg["client"] + token + stamp + ("POST" if command else "GET") + "\n" + hashlib.sha256(body).hexdigest() + "\n\n" + path
     headers = {"client_id":cfg["client"],"t":stamp,"sign_method":"HMAC-SHA256",
                "sign":hmac.digest(cfg["secret"].encode(),signed.encode(),"sha256").hex().upper()}
     if token: headers["access_token"]=token
-    response = requests.get("https://openapi.tuyaus.com"+path,headers=headers,timeout=5,allow_redirects=False)
+    if command:
+        headers["Content-Type"]="application/json"
+        response = requests.post("https://openapi.tuyaus.com"+path,headers=headers,data=body,timeout=8,allow_redirects=False)
+    else: response = requests.get("https://openapi.tuyaus.com"+path,headers=headers,timeout=5,allow_redirects=False)
     data = response.json()
     if not data.get("success"):
         print("Lighting API", "status" if token else "auth",str(data.get("code"))[:8],flush=True)
+        if command and data.get("code")==1106: raise LightDenied()
         raise ValueError("Unavailable")
     return data["result"]
 
-def lamp_state(row):
+def lamp_code(row):
     if row.get("online") is False: return None
     values = {x["code"]:x.get("value") for x in row.get("status",[])}
-    for code in ("switch_led","switch_1","switch","switch_led_1"):
-        if isinstance(values.get(code),bool): return values[code]
+    return next((code for code in ("switch_led","switch_1","switch","switch_led_1") if isinstance(values.get(code),bool)),None)
+
+def lamp_state(row):
+    code = lamp_code(row)
+    return next(x["value"] for x in row["status"] if x["code"]==code) if code else None
+
+def switch_light(index, name, on):
+    """Turn one of the five configured lights on or off. Returns why it couldn't, or None."""
+    global lamp_next, token_until
+    light_data()
+    with lamp_lock:
+        now=time.monotonic()
+        switched[:]=[t for t in switched if now-t<60]
+        if len(switched)>=20: return "busy"
+        # The name must still match, so a stale page can't switch a different light.
+        if not 0<=index<len(lamp_cache) or lamp_cache[index]["name"]!=name: return "changed"
+        if lamp_cache[index]["on"] is None: return "offline"
+        switched.append(now)
+        try:
+            cfg=json.loads(os.environ["TUYA_LIGHTS"])
+            ident=list(cfg["lights"])[index]
+            done=tuya_get(cfg,"/v1.0/iot-03/devices/"+ident+"/commands",tuya_token,{"commands":[{"code":lamp_codes[ident],"value":on}]})
+            if done is not True: raise ValueError("Refused")
+        except Exception as error:
+            print("Light switch",type(error).__name__,flush=True)
+            if isinstance(error,LightDenied): return "denied"
+            # A command can arrive even when its reply is lost, so read the lights again soon.
+            token_until, lamp_next = 0, now+2
+            return "failed"
+        lamp_cache[index]=dict(lamp_cache[index],on=on)
+        # Accepted isn't the same as done, so check the real light on the next reading.
+        lamp_next=now+2
+        print("Light switched",flush=True)
     return None
 
 def light_data():
@@ -263,6 +316,8 @@ def light_data():
             if status_only:
                 rows=tuya_get(cfg,"/v1.0/iot-03/devices/status?device_ids="+ids,tuya_token)
             states={r["id"]:lamp_state(r) for r in rows if r["id"] in lights}
+            lamp_codes.clear()
+            lamp_codes.update({r["id"]:lamp_code(r) for r in rows if r["id"] in lights})
             lamp_cache=[dict(name=n,on=states.get(i)) for i,n in lights.items()]
             print("Light readings",sum(x["on"] is not None for x in lamp_cache),"of 5",flush=True)
         except Exception as error:

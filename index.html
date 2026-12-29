@@ -19,6 +19,7 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 .room.on{background:radial-gradient(circle at 13% 50%,#ffcc4c50,transparent 60%),linear-gradient(115deg,#4b4230,#24334a);border-color:#f3cd746e;color:#fffdf4}
 .room.on svg{color:#ffdf73;filter:drop-shadow(0 0 7px #ffd24a)}
 .room.on p{color:#ffeaa1}
+button.room{font:inherit;text-align:left;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}button.room:active{transform:scale(.98)}button.room:focus-visible{outline:3px solid #7fd1c4;outline-offset:2px}button.room[aria-disabled=true]{cursor:default;opacity:.65}
 .room.on:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffdc70}
 .room.wait{border:1px dashed #60738d;color:#d3dfed;background:#1b2c4566}
 section{margin:1vw 0;align-items:stretch}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
@@ -152,20 +153,44 @@ el('pairform').onsubmit=async e=>{
  }catch(err){el('note').textContent='Connection failed. Please retry.'}
  finally{el('submitpair').disabled=false}
 }
+let control=false, lampList=[], lampNote=null
+const switching={}
+async function flip(i,lamp){
+ if(i in switching||!key)return
+ const token=key, on=!lamp.on, say=text=>{lampNote=text;drawLights(lampList);clearTimeout(say.timer);say.timer=setTimeout(()=>{lampNote=null;drawLights(lampList)},8000)}
+ switching[i]=on;lampNote=null;drawLights(lampList)
+ let reply=null
+ try{reply=await timed(api+'/light',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({light:i,name:lamp.name,on}),redirect:'error'},30000)}catch(e){}
+ delete switching[i]
+ if(key!==token)return
+ const data=reply&&reply.data
+ if(data&&data.lights&&data.lights.length){revision++;drawLights(data.lights)}else drawLights(lampList)
+ if(!data||!data.ok){
+ const why=data&&data.why
+ say(why==='denied'?'Smart Life only allows viewing '+lamp.name:why==='offline'?lamp.name+' is offline':why==='busy'?'Too many changes. Wait a minute.':why==='changed'?'The lights changed. Try again.':'Couldn’t switch '+lamp.name)
+ }
+ // Look at the real light shortly after, in case it didn't respond.
+ setTimeout(sense,3500)
+}
 function drawLights(values=[]){
+ lampList=values
  const lamps=Array.from({length:5},(_,i)=>values[i]||{})
  const known=lamps.filter(l=>typeof l.on==='boolean').length
  const on=lamps.filter(l=>l.on===true).length
  el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for Smart Life'):on+' on'+(known<5?' · '+(5-known)+' unknown':' · 5 total')
- const rooms=el('rooms');rooms.textContent=''
+ if(lampNote)el('lightCount').textContent=lampNote
+ const rooms=el('rooms'), focused=[...rooms.children].indexOf(document.activeElement);rooms.textContent=''
  lamps.forEach((lamp,i)=>{
- const tile=document.createElement('div')
+ const can=control&&typeof lamp.on==='boolean', busy=i in switching
+ const tile=document.createElement(can?'button':'div')
+ if(can){tile.type='button';tile.setAttribute('aria-disabled',busy);tile.setAttribute('aria-pressed',lamp.on);tile.onclick=()=>flip(i,lamp)}
  const state=lamp.on===true?'on':lamp.on===false?'off':'wait'
  tile.className='room '+state
  tile.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11 29C11 23 5 23 5 14a11 11 0 1 1 22 0c0 9-6 9-6 15Z"/><path d="M11 33h10m-8 4h6"/></svg><div><h3></h3><p></p></div>'
  tile.querySelector('h3').textContent=lamp.name||'Light '+(i+1)
- tile.querySelector('p').textContent=state==='on'?'On':state==='off'?'Off':'Unknown'
+ tile.querySelector('p').textContent=busy?(switching[i]?'Turning on…':'Turning off…'):state==='on'?'On':state==='off'?'Off':'Unknown'
  rooms.appendChild(tile)
+ if(i===focused&&can)tile.focus()
  })
 }
 drawLights()
@@ -296,7 +321,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -311,7 +336,7 @@ async function sense(){
  if(id!==run)return
  if(reply&&reply.ok&&reply.data){
  const data=reply.data, lights=Array.isArray(data.lights)?data.lights:[]
- clearOutage();lastGood=Date.now()
+ clearOutage();lastGood=Date.now();control=data.control===true
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
@@ -322,7 +347,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun
