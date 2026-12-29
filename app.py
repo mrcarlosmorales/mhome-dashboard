@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.10.0"
+VERSION = "1.10.1"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -253,7 +253,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/linktest","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -325,6 +325,13 @@ def handle(env,start):
         try: ask=json.loads(env["wsgi.input"].read(size))
         except ValueError: ask=None
         return reply("200 OK",{"result":login_step(ask if isinstance(ask,dict) else {})})
+    if path=="/linktest":
+        # Whether Render allows the kind of connection a private link home needs. Only an owner can run it.
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        if not master:
+            if not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+            if not owner_login(key,token): return reply("403 Forbidden")
+        return reply("200 OK",linktest.run() or {"busy":True})
     if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
@@ -1013,6 +1020,7 @@ lg_live = Background("LG",lg.read,180)
 
 # Govee lights join the others. It decides for itself when a new reading is due.
 import govee
+import linktest
 roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
 govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device),
                            lambda:json.loads(db("HGET",looks_key,"home") or "{}"),lambda kept:db("HSET",looks_key,"home",json.dumps(kept)))

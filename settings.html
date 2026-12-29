@@ -42,7 +42,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 </div>
 <div id="connections" hidden><div class="list" id="services"></div><p class="note" id="foot"></p></div>
 <div id="arrange" hidden><p class="note">Drag the handles to change the order. This changes Home on this device only, so each screen can have its own.</p><div id="orders"></div><button class="go plain" id="reset">Reset to the original order</button></div>
-<div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
+<div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div>
+<div id="linktest" hidden><button class="go" id="runtest">Test Render</button><p class="note" id="testnote">Checks if Render allows the private link the fans would need. It doesn’t contact your home or move a fan.</p><p id="testsaid" role="status"></p><div class="list facts" id="testrows" hidden></div></div></div>
 </main>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
@@ -52,7 +53,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.10.0'
+const version='1.10.1'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -116,6 +117,15 @@ function about(){
  if(data)rows.push(['Service version',data.version===version?data.version:(data.version||'Older')+(data.owner?' · Deploy the latest in Render':' · Update pending')])
  el('short').textContent=app?'App version '+app.version:'Dashboard version '+version
  el('facts').replaceChildren(...rows.map(([a,b])=>{const r=make('div');r.append(make('span',a),make('span',b));return r}))
+}
+// Only the owner sees this.
+el('runtest').onclick=async()=>{
+ const b=el('runtest'), said=el('testsaid'), rows=el('testrows')
+ b.disabled=true;b.textContent='Testing…';said.textContent='';rows.hidden=true
+ const r=await ask('/linktest',{method:'POST'}), d=r.data
+ b.disabled=false;b.textContent='Test again'
+ said.textContent=r.status===404?'The service needs the update first. In Render, choose Manual Deploy, then Deploy latest commit.':r.status===403?'Only the owner can run this.':r.status===401?'Your access has ended. Go back Home to log in again.':!d?'Couldn’t reach the service. Try again in a minute.':d.busy?'A test is already running. Try again in a moment.':d.works===null?'No answer either way. Try again in a few minutes.':d.works?'Passed. Render allows this kind of connection.':'Didn’t pass. Render didn’t get a reply from any test server.'
+ if(d&&d.servers){rows.replaceChildren(...d.servers.map(s=>{const n=make('div');n.append(make('span',s.name),make('span',{ok:'Answered',silent:'No answer',refused:'Couldn’t send',name:'Not found'}[s.result]));return n}));rows.hidden=false}
 }
 el('back').onclick=e=>{
  if(inside()){e.preventDefault();location.hash='';return}
@@ -320,7 +330,7 @@ async function load(){
  const r=await ask('/connections')
  if(id!==run)return
  if(r.data){
- fails=0;warn('');data=r.data;about();el('manage').hidden=!data.owner
+ fails=0;warn('');data=r.data;about();el('manage').hidden=!data.owner;el('linktest').hidden=!data.owner
  // Don't redraw under someone who is choosing lights.
  if(!picks&&!log.id&&!log.busy&&!plan.busy&&plan.typed===null)draw()
  timer=setTimeout(load,Object.values(data.services).some(s=>s.state==='loading')?4000:60000);return
