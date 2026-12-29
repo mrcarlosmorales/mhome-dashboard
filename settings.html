@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Settings · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
+.list{background:var(--card);border-radius:16px;overflow:hidden;margin:14px 0}.list>*+*{border-top:1px solid var(--grid)}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 18px;color:var(--ink);text-decoration:none;font:inherit;text-align:left;background:none;border:0;cursor:pointer}.row .i{font-size:24px;width:30px;text-align:center}.row .t{flex:1;min-width:0}.row b{display:block;font-size:17px}.row small{color:var(--soft);display:block;font-size:14px}
+.row.link:after,summary:after{content:"›";font-size:24px;color:var(--soft)}details[open]>summary:after{transform:rotate(90deg)}summary{list-style:none}summary::-webkit-details-marker{display:none}
+.state{font-weight:600;font-size:14px;white-space:nowrap;color:var(--accent)}.state.bad{color:#a3341f}.night .state.bad{color:#ffb4a1}.state.off{color:var(--soft)}
+.more{padding:0 18px 18px 62px}.more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.more dt{color:var(--soft)}.more dd{margin:0}.more p{font-size:15px;margin:12px 0 0}.note{color:var(--soft);font-size:14px}
+.go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
+.pick{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--grid)}.pick input[type=checkbox]{width:24px;height:24px;accent-color:#12685d;flex:none}.pick input[type=text]{flex:1;min-width:0;font:16px Arial;padding:9px 11px;border:1px solid var(--grid);border-radius:9px;background:var(--page);color:var(--ink)}.pick input[type=text]:disabled{border-color:transparent;background:none;opacity:.75}.pick small{color:var(--soft)}
+.hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
+@media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="title">Settings</h1></header>
+<main>
+<div id="alert" role="alert" hidden></div>
+<div id="home">
+<div class="list"><a class="row link" href="#connections"><span class="i" aria-hidden="true">🔌</span><span class="t"><b>Connections</b><small id="overall">Checking…</small></span></a>
+<a class="row link" id="manage" href="./devices.html" target="_top" hidden><span class="i" aria-hidden="true">👥</span><span class="t"><b>Manage access</b><small>People, invitations and paired displays</small></span></a></div>
+<div class="list"><a class="row link" href="#about"><span class="i" aria-hidden="true">ℹ️</span><span class="t"><b>About</b><small id="short"></small></span></a></div>
+<div class="list"><div class="row" style="cursor:default"><span class="i" aria-hidden="true">📱</span><span class="t"><b id="me">This device</b><small id="how"></small></span></div></div>
+<button class="go plain" id="unpair" hidden>Disconnect this display</button>
+</div>
+<div id="connections" hidden><div class="list" id="services"></div><p class="note" id="foot"></p></div>
+<div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
+</main>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let who=null;try{who=JSON.parse(sessionStorage.getItem('mhome-who')||localStorage.getItem('mhome-who'))}catch(e){}
+let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const inApp=/MHomeApp/.test(navigator.userAgent)
+// Keep this the same as VERSION in app.py.
+const version='1.1'
+// To add a section, add its page above and its name here.
+const sections={connections:'Connections',about:'About'}
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const inside=()=>sections[location.hash.slice(1)]?location.hash.slice(1):''
+function page(){
+ const at=inside();el('home').hidden=!!at
+ for(const id in sections)el(id).hidden=id!==at
+ el('title').textContent=sections[at]||'Settings';document.title=(sections[at]||'Settings')+' · MHome'
+ el('back').textContent=at?'‹ Settings':'‹ Home';scrollTo(0,0)
+}
+// The app fills in window.mhomeApp with its own version.
+function about(){
+ const app=window.mhomeApp, rows=[['App version',app?app.version+' ('+app.build+')':inApp?'Older version. Update the app.':'Not using the app'],['Dashboard version',version]]
+ if(data)rows.push(['Service version',data.version===version?data.version:(data.version||'Older')+(data.owner?' · Deploy the latest in Render':' · Update pending')])
+ el('short').textContent=app?'App version '+app.version:'Dashboard version '+version
+ el('facts').replaceChildren(...rows.map(([a,b])=>{const r=make('div');r.append(make('span',a),make('span',b));return r}))
+}
+el('back').onclick=e=>{
+ if(inside()){e.preventDefault();location.hash='';return}
+ if(parent!==window){e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+}
+window.onhashchange=page
+const when=s=>{const d=new Date(s*1000);return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', ')+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+const words={loading:'Checking…',off:'Not set up',login:'Check login',key:'Check key',offline:'Device offline',missing:'Not found',unknown:'Unknown'}
+const good=['ok','online','down']
+// What each one is, how often it updates, what MHome can do with it, and where its login is kept.
+const kinds={
+ sense:{icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
+ rheem:{icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
+ lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
+ fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'View only',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
+ mocreo:{icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
+ unifi:{icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
+}
+const isGood=(id,s)=>good.includes(s.state)&&!(id==='fans'&&Date.now()/1000-s.seen>86400)
+const label=(id,s)=>!good.includes(s.state)?words[s.state]||'Not responding':isGood(id,s)?'Connected':'No recent reading'
+async function ask(path,options={}){
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000)
+ try{
+ const res=await fetch(api+path,{...options,headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ return {status:res.status,data:res.ok?await res.json():null}
+ }catch(e){return {status:0,data:null}}finally{clearTimeout(limit)}
+}
+function lightPicker(box){
+ if(!picks){
+ const b=make('button','Choose lights','go');b.onclick=async()=>{
+ b.disabled=true;b.textContent='Finding your lights…'
+ const r=await ask('/lights');picks=r.data&&r.data.state==='ok'?r.data:null
+ message=picks?'':'Couldn’t list the lights in Smart Life. Your current lights are unchanged.';draw()
+ }
+ box.append(b);if(message)box.append(make('p',message));return
+ }
+ box.append(make('p','Tick the lights to show, up to '+picks.max+'. You can rename them here. This doesn’t change their names in Smart Life or Alexa.'))
+ const list=make('div');list.style.marginTop='10px'
+ picks.lights.forEach((l,i)=>{
+ const row=make('div',undefined,'pick'), tick=make('input'), name=make('input');tick.type='checkbox';tick.checked=l.on;tick.setAttribute('aria-label','Show '+l.name)
+ name.type='text';name.maxLength=30;name.value=l.name;name.disabled=!l.on;name.setAttribute('aria-label','Name for '+l.name)
+ tick.onchange=()=>{l.on=tick.checked;name.disabled=!l.on};name.oninput=()=>{l.name=name.value}
+ row.append(tick,name);if(!l.online)row.append(make('small','Offline'));list.append(row)
+ })
+ const save=make('button',saving?'Saving…':'Save','go'), stop=make('button','Cancel','go plain');stop.style.marginLeft='8px';save.disabled=stop.disabled=saving
+ save.onclick=async()=>{
+ const lights=picks.lights.filter(l=>l.on).map(l=>({ref:l.ref,name:l.name.trim()}))
+ const names=lights.map(l=>l.name)
+ message=!lights.length?'Choose at least one light.':lights.length>picks.max?'Choose no more than '+picks.max+'.':names.some(n=>!n)?'Every light needs a name.':new Set(names).size<names.length?'Two lights have the same name.':''
+ if(message){draw();return}
+ saving=true;draw()
+ const r=await ask('/lights',{method:'POST',body:JSON.stringify({lights})});saving=false
+ if(r.data&&r.data.ok){picks=null;message='Saved. The dashboard now shows '+lights.length+(lights.length===1?' light.':' lights.');load();return}
+ message=r.status===403?'Only the owner can change the lights.':r.data&&r.data.why==='changed'?'Your Smart Life devices changed. Cancel and try again.':'Couldn’t save. Nothing was changed.';draw()
+ }
+ stop.onclick=()=>{picks=null;message='';draw()}
+ box.append(list);if(message)box.append(make('p',message));box.append(save,stop)
+}
+function fansSetup(box){
+ const app=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.fans
+ if(app){
+ box.append(make('p','Set up the fans on at least one iPhone or iPad that is often at home. Other devices don’t need it.'))
+ const b=make('button','Fan setup on this device','go');b.onclick=()=>app.postMessage('open');box.append(b)
+ }else box.append(make('p',inApp?'Update the MHome app to set up fans here.':'To add or change a Bond Bridge, open this page in the MHome app on an iPhone or iPad on your home Wi-Fi.'))
+}
+function draw(){
+ if(!data)return
+ const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id)), rows=[]
+ const all=Object.entries(kinds).map(([id,k])=>[id,k,data.services[id]||{state:'off'}])
+ const bad=all.filter(([id,,s])=>!isGood(id,s)&&s.state!=='off'&&s.state!=='loading')
+ el('overall').textContent=bad.length?bad.map(([,k])=>k.name).join(', ')+(bad.length===1?' needs':' need')+' attention':all.filter(([id,,s])=>isGood(id,s)).length+' connected'
+ for(const [id,k,s] of all){
+ const d=make('details'), sum=make('summary',undefined,'row'), t=make('span',undefined,'t'), icon=make('span',k.icon,'i'), box=make('div',undefined,'more'), dl=make('dl');d.dataset.id=id;d.open=open.has(id);icon.setAttribute('aria-hidden','true')
+ t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
+ sum.append(icon,t,make('span',label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)?'':' bad')))
+ const facts=[['Updates',k.every],['MHome can',k.can]]
+ if(data.owner)facts.push(['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
+ for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
+ box.append(dl)
+ if(id==='lights'&&data.owner&&s.state!=='off')lightPicker(box)
+ if(id==='fans')fansSetup(box)
+ if(data.owner&&k.keys)box.append(make('p','To change the login: in Render, open Environment, edit '+k.keys+', then save.','note'))
+ d.append(sum,box);rows.push(d)
+ }
+ el('services').replaceChildren(...rows)
+ el('foot').textContent='Logins and keys are never shown here.'
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ el('me').textContent=who?'Logged in as '+who.name:token?'Paired display':'Not logged in'
+ el('how').textContent=who?'To log out, use Log out on the Home page.':token?'This screen was paired by the owner.':'Go back Home to log in.'
+ el('unpair').hidden=!token||!!who
+ if(!token){el('overall').textContent='Log in to see your connections';return}
+ const r=await ask('/connections')
+ if(id!==run)return
+ if(r.data){
+ fails=0;warn('');data=r.data;about();el('manage').hidden=!data.owner
+ // Don't redraw under someone who is choosing lights.
+ if(!picks)draw()
+ timer=setTimeout(load,Object.values(data.services).some(s=>s.state==='loading')?4000:60000);return
+ }
+ if(r.status===401){data=null;el('services').replaceChildren();el('overall').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+' Retrying…')
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+el('unpair').onclick=()=>{
+ if(el('unpair').dataset.sure!=='1'){el('unpair').dataset.sure='1';el('unpair').textContent='Tap again to disconnect';return}
+ if(parent!==window){try{parent.disconnect();return}catch(e){}}
+ for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who'])s.removeItem(k)
+ location.href='./'
+}
+page();about();load()
+</script>
+</body></html>

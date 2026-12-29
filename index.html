@@ -11,7 +11,7 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 .ltop{display:flex;align-items:center;justify-content:space-between;margin-bottom:.8vw}
 .ltop h2{font-size:1.65vw;letter-spacing:-.03em;margin:0}
 #lightCount{color:#bbcee4;font-size:1.25vw}
-#rooms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8vw}
+#rooms{display:grid;grid-template-columns:repeat(var(--across,5),minmax(0,1fr));gap:.8vw}
 .room{position:relative;overflow:hidden;display:flex;align-items:center;gap:.85vw;padding:1vw;min-height:6.7vw;border-radius:1.15vw;background:linear-gradient(120deg,#223652,#192942);border:1px solid #ffffff0d;color:#dce9f9}
 .room svg{position:static;flex:none;width:2.15vw;height:2.8vw;color:#859bb7}
 .room h3{font-size:1.29vw;line-height:1.15;margin:0;letter-spacing:-.02em}
@@ -24,7 +24,7 @@ button.room{font:inherit;text-align:left;width:100%;cursor:pointer;-webkit-tap-h
 .room.wait{border:1px dashed #60738d;color:#d3dfed;background:#1b2c4566}
 section{margin:1vw 0;align-items:stretch}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
 @media(max-width:760px) and (orientation:portrait){
-main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child{grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
+main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child:nth-child(odd){grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
@@ -33,11 +33,12 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 .temp{min-width:0}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
+#net{background:#12685d;color:#fff;text-decoration:none;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}#net:focus-visible{outline:3px solid #7fd1c4;outline-offset:2px}#net.attn:before{content:"⚠ "}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}section:has(#fansCard[hidden]) #netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
+@media(max-width:760px) and (orientation:portrait){#net{font-size:15px;padding:12px 18px;border-radius:22px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}section:has(#fansCard[hidden]) #netCard{grid-column:1/-1}.linked:after{right:16px;top:8px;font-size:28px}}
 </style>
-<header><strong>⌂ &nbsp; Home</strong><button id="net">Connecting…</button><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
+<header><strong>⌂ &nbsp; Home</strong><a id="net" href="./settings.html">Settings</a><a id="manage" class="top" href="./devices.html">Manage access</a><button id="logout" class="quiet" hidden>Log out</button><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false">Keep screen on</button></header>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
 <main><svg viewBox="0 0 700 290" aria-hidden="true">
 <circle cx="527" cy="82" r="44" fill="#fff2c9"/>
@@ -62,7 +63,6 @@ article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;f
 <div id="pairfields"><input id="entry" aria-label="Pairing code" autocomplete="off" inputmode="numeric" maxlength="6" style="width:100%;font:24px monospace;box-sizing:border-box;padding:12px;border:1px solid #aaa;border-radius:10px">
 <p id="trust"><label><input id="remember" type="checkbox"> Remember this device</label></p></div>
 <p><button id="submitpair" style="font-size:18px;padding:12px">Pair display</button> <button type="button" id="cancel" style="font-size:18px;padding:12px;background:#435665">Close</button></p>
-<button type="button" id="forget" style="font-size:16px;background:#923e33;padding:8px">Disconnect</button>
 </form></div>
 <script>
 const el=id=>document.getElementById(id)
@@ -127,15 +127,13 @@ function guest(on,note){
 }
 function openPair(){
  el('pairbox').hidden=false;entry.value=''
- const on=!!key&&!document.body.classList.contains('guest'), user=on&&who
- el('title').textContent=user?'Logged in as '+who.name:on?'This display is paired':'Pair this display'
- el('note').textContent=user?'':'Enter the six digits from the owner’s Manage access page.'
- el('pairfields').hidden=!!user;el('submitpair').hidden=!!user;el('forget').hidden=!on||!!user
- if(!user)entry.focus()
+ el('note').textContent='Enter the six digits from the owner’s Manage access page.'
+ entry.focus()
 }
-el('net').onclick=el('pairThis').onclick=openPair
+el('pairThis').onclick=openPair
 el('cancel').onclick=()=>{entry.value='';el('pairbox').hidden=true;el('note').textContent=''}
-el('forget').onclick=()=>{forget();el('cancel').click();sense()}
+// Settings calls this to unpair a display.
+function disconnect(){forget();closeInternet();sense()}
 el('logout').onclick=async()=>{
  const old=key;forget();sense()
  try{await fetch(api+'/auth/logout',{method:'POST',body:'{}',headers:{Authorization:'Bearer '+old},cache:'no-store'})}catch(e){}
@@ -174,12 +172,13 @@ async function flip(i,lamp){
 }
 function drawLights(values=[]){
  lampList=values
- const lamps=Array.from({length:5},(_,i)=>values[i]||{})
+ const total=values.length||5, lamps=Array.from({length:total},(_,i)=>values[i]||{})
  const known=lamps.filter(l=>typeof l.on==='boolean').length
  const on=lamps.filter(l=>l.on===true).length
- el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for Smart Life'):on+' on'+(known<5?' · '+(5-known)+' unknown':' · 5 total')
+ el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for Smart Life'):on+' on'+(known<total?' · '+(total-known)+' unknown':' · '+total+' total')
  if(lampNote)el('lightCount').textContent=lampNote
  const rooms=el('rooms'), focused=[...rooms.children].indexOf(document.activeElement);rooms.textContent=''
+ rooms.style.setProperty('--across',total>6?Math.ceil(total/2):total)
  lamps.forEach((lamp,i)=>{
  const can=control&&typeof lamp.on==='boolean', busy=i in switching
  const tile=document.createElement(can?'button':'div')
@@ -281,7 +280,6 @@ function drawSense(watts,label){
  const card=el('senseCard')
  card.querySelector('b').textContent=watts
  card.querySelector('span').textContent=label
- el('net').textContent=watts==='—'?label:'● Sense connected'
 }
 // Fetch with a time limit that also covers reading the reply.
 async function timed(url,options,ms){
@@ -308,7 +306,6 @@ function showOutage(kind){
  if(box.children[1].textContent!==note)box.children[1].textContent=note
  box.hidden=false
  document.body.classList.add('stale')
- el('net').textContent='Reconnecting…'
  if(lastGood&&el('senseCard').querySelector('b').textContent!=='—')el('senseCard').querySelector('span').textContent='Last reading'
 }
 function clearOutage(){
@@ -318,10 +315,8 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
- const link=document.createElement('a')
- link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
- // In display mode, open over the dashboard so fullscreen and the silent loop keep running.
+// In display mode, open over the dashboard so fullscreen and the silent loop keep running.
+function openOver(link,name){
  link.onclick=e=>{
  if(!active)return
  e.preventDefault()
@@ -329,6 +324,12 @@ for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water
  frame.id='netFrame';frame.title=name;frame.src=link.getAttribute('href')
  document.body.appendChild(frame)
  }
+}
+openOver(el('net'),'Settings')
+for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
+ const link=document.createElement('a')
+ link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
+ openOver(link,name)
  el(id).classList.add('linked');el(id).appendChild(link)
 }
 function drawInternet(r){
@@ -364,6 +365,9 @@ async function sense(){
  drawRheem(data.rheem)
  drawInternet(data.internet)
  drawTemps(data.temps)
+ const broken=r=>!!r&&['login','key','unavailable','missing'].includes(r.state)
+ const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps].some(broken)
+ el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings')
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else drawSense('—','Sense unavailable')

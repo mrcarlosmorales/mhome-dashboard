@@ -40,7 +40,7 @@ function draw(){
  d.append(make('b',fanStatus(f)));if(typeof f.light==='boolean')d.append(make('small',f.light?'Light on':'Light off'))
  t.append(d);return t
  }))
- if(!list.length){el('when').textContent=last?'No fans found.':'No reading yet. Open the MHome app at home on a device where the fans are set up.';return}
+ if(!list.length){el('when').textContent=last?'No fans found.':'No reading yet. In the MHome app at home, open Settings, then Connections, then Fans.';return}
  const d=new Date(last.seen*1000), age=Math.max(0,Math.round((Date.now()-d)/60000))
  el('tiles').classList.toggle('dim',age>5)
  el('when').textContent=(age>5?'These may have changed. Last read ':'Read ')+(age>720?d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', ':'')+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+(age<1?'':age<120?' · '+age+' min ago':' · '+Math.floor(age/60)+' hours ago')+'.'

@@ -88,6 +88,36 @@ def permitted(key,token,ua):
     note_seen(ident)
     return True
 
+# Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
+VERSION = "1.1"
+
+def owner_login(key,token):
+    """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
+    row=db("HGET",registry,identifier(key,token))
+    record=json.loads(row) if row else {}
+    user=people.row(accounts.USERS,record["user"]) if record.get("user") and not record.get("revoked") else None
+    return bool(user) and user["role"]=="owner"
+
+def connections():
+    """How each service is doing. No logins, keys or IDs."""
+    if unifi_ready(): unifi_live.start()
+    if mocreo_ready(): mocreo_live.start()
+    def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off")
+    watts,lights,heater=current(),light_data(),rheem_data()
+    net=unifi_live.get(1) if unifi_ready() else {}
+    temps=mocreo_live.get(1) if mocreo_ready() else {}
+    sensors=temps.get("list") or []
+    fans=fans_data() or {}
+    return {
+        "sense":service(bool(os.getenv("SENSE_EMAIL")),{"state":"ok" if watts is not None else "unavailable"},watts=watts),
+        "rheem":service(heater is not None,heater or {}),
+        "unifi":service(unifi_ready(),net,isp=net.get("isp")),
+        "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
+        "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
+                         total=len(lights),known=sum(x["on"] is not None for x in lights),live=connected.is_set()),
+        "fans":service(bool(fans),{"state":"ok"},total=len(fans.get("list") or []),seen=fans.get("seen")),
+    }
+
 def reader_token(key):
     nonce=secrets.token_hex(16)
     return nonce+sign(key,b"reader:"+nonce.encode())[:32]
@@ -141,7 +171,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -177,7 +207,21 @@ def handle(env,start):
         except ValueError: fans=None
         if fans is None: return reply("400 Bad Request")
         return reply("200 OK",{"fans":save_fans(fans)})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans"):
+    if path=="/lights":
+        # Choosing which lights appear. Only an owner can see the list or change it.
+        if not master:
+            if not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+            if not owner_login(key,token): return reply("403 Forbidden")
+        if env["REQUEST_METHOD"]=="GET": return reply("200 OK",light_choices(key))
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        size=int(env.get("CONTENT_LENGTH") or 0)
+        if not 0<size<=4096: return reply("413 Content Too Large")
+        try: ask=json.loads(env["wsgi.input"].read(size))
+        except ValueError: ask=None
+        why=choose_lights(key,ask.get("lights") if isinstance(ask,dict) else None)
+        if not why: announce()
+        return reply("200 OK",{"ok":not why,"why":why})
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -221,6 +265,8 @@ def handle(env,start):
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
+    if path=="/connections":
+        return reply("200 OK",{"owner":admin or owner_login(key,token),"services":connections(),"version":VERSION})
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
@@ -274,9 +320,10 @@ def save_fans(fans):
             except Exception as error: print("Fans save",type(error).__name__,flush=True)
         return value
 
-# Only read the five switches configured in the server environment.
+# Only read and switch the lights the owner chose.
 import hashlib
 import re
+from urllib.parse import quote
 lamp_lock = threading.Lock()
 lamp_cache = []
 lamp_next = token_until = 0
@@ -316,8 +363,80 @@ def lamp_state(row):
     code = lamp_code(row)
     return next(x["value"] for x in row["status"] if x["code"]==code) if code else None
 
+# The owner can choose the lights in Settings. Until then the ones in TUYA_LIGHTS are used.
+LIGHT_KINDS = {"kg","tgkg","tgq","dj","dd","dc","xdd","fwd","tyndj"}
+MAX_LIGHTS = 10
+lamps_key = "mhome:lights:v1"
+lamps_chosen = {"value":None,"tried":-999}
+
+def lamp_config():
+    cfg=json.loads(os.environ["TUYA_LIGHTS"])
+    now=time.monotonic()
+    if lamps_chosen["value"] is None and now-lamps_chosen["tried"]>60:
+        lamps_chosen["tried"]=now
+        try:
+            row=db("HGET",lamps_key,"home")
+            if row: lamps_chosen["value"]=json.loads(row)
+            else: lamps_chosen["tried"]=float("inf")
+        except Exception as error: print("Light choices",type(error).__name__,flush=True)
+    if lamps_chosen["value"]: cfg["lights"]=lamps_chosen["value"]
+    return cfg
+
+def light_ref(key, ident):
+    # Stands in for the real device ID, which never leaves the server.
+    return hmac.digest(key.encode(),b"light:"+ident.encode(),"sha256").hex()[:24]
+
+def linked_lights():
+    """Every light and wall switch in the linked Smart Life account. Plugs and other devices are left out."""
+    light_data()
+    with lamp_lock:
+        cfg=lamp_config()
+        found,after={},""
+        for _ in range(6):
+            page=tuya_get(cfg,"/v1.0/iot-01/associated-users/devices?"+("last_row_key="+quote(after,safe="")+"&" if after else "")+"size=50",tuya_token)
+            for row in page.get("devices") or []:
+                ident=str(row.get("id",""))
+                if row.get("category") in LIGHT_KINDS and re.fullmatch("[a-zA-Z0-9]{18,26}",ident) and lamp_code(dict(row,online=True)):
+                    found[ident]={"name":" ".join(str(row.get("name") or "Light").split())[:30],"online":row.get("online") is not False}
+            after=page.get("last_row_key") or ""
+            if not page.get("has_more") or not after: break
+        return cfg["lights"],found
+
+def light_choices(key):
+    try: chosen,found=linked_lights()
+    except Exception as error:
+        print("Light list",type(error).__name__,flush=True)
+        return {"state":"unavailable"}
+    rows=[dict(ref=light_ref(key,i),name=n,on=True,online=found.get(i,{}).get("online",False)) for i,n in chosen.items()]
+    rows+=[dict(ref=light_ref(key,i),name=d["name"],on=False,online=d["online"]) for i,d in found.items() if i not in chosen]
+    return {"state":"ok","max":MAX_LIGHTS,"lights":rows}
+
+def choose_lights(key, rows):
+    """Save which lights appear, in order. Returns why it couldn't, or None."""
+    global lamp_next
+    if not isinstance(rows,list) or not 1<=len(rows)<=MAX_LIGHTS: return "count"
+    try: chosen,found=linked_lights()
+    except Exception as error:
+        print("Light list",type(error).__name__,flush=True)
+        return "failed"
+    known={light_ref(key,i):i for i in {**found,**chosen}}
+    new={}
+    for row in rows:
+        name=" ".join(row["name"].split()) if isinstance(row,dict) and isinstance(row.get("name"),str) else ""
+        ident=known.get(row.get("ref")) if isinstance(row,dict) and isinstance(row.get("ref"),str) else None
+        if not ident or ident in new: return "changed"
+        if not 1<=len(name)<=30 or name in new.values(): return "name"
+        new[ident]=name
+    try: db("HSET",lamps_key,"home",json.dumps(new))
+    except Exception as error:
+        print("Light choices",type(error).__name__,flush=True)
+        return "failed"
+    with lamp_lock: lamps_chosen["value"],lamp_next=new,0
+    light_data()
+    return None
+
 def switch_light(index, name, on):
-    """Turn one of the five configured lights on or off. Returns why it couldn't, or None."""
+    """Turn one of the chosen lights on or off. Returns why it couldn't, or None."""
     global lamp_next, token_until
     light_data()
     with lamp_lock:
@@ -329,7 +448,7 @@ def switch_light(index, name, on):
         if lamp_cache[index]["on"] is None: return "offline"
         switched.append(now)
         try:
-            cfg=json.loads(os.environ["TUYA_LIGHTS"])
+            cfg=lamp_config()
             ident=list(cfg["lights"])[index]
             done=tuya_get(cfg,"/v1.0/iot-03/devices/"+ident+"/commands",tuya_token,{"commands":[{"code":lamp_codes[ident],"value":on}]})
             if done is not True: raise ValueError("Refused")
@@ -353,9 +472,9 @@ def light_data():
         lamp_cache=[]
         lamp_next=now+(600 if connected.is_set() else 150)
         try:
-            cfg=json.loads(os.environ["TUYA_LIGHTS"])
+            cfg=lamp_config()
             lights=cfg["lights"]
-            if len(lights)!=5 or not all(re.fullmatch("[a-zA-Z0-9]{18,26}",i) for i in lights): return []
+            if not 1<=len(lights)<=MAX_LIGHTS or not all(re.fullmatch("[a-zA-Z0-9]{18,26}",i) for i in lights): return []
             lamp_cache=[dict(name=n,on=None) for n in lights.values()]
             if now>=token_until:
                 auth=tuya_get(cfg,"/v1.0/token?grant_type=1")
@@ -364,7 +483,7 @@ def light_data():
             ids=",".join(lights)
             if not status_only:
                 try:
-                    result=tuya_get(cfg,"/v1.0/devices?device_ids="+ids+"&page_no=1&page_size=5",tuya_token)
+                    result=tuya_get(cfg,"/v1.0/devices?device_ids="+ids+"&page_no=1&page_size=20",tuya_token)
                     rows=result["devices"]
                     if not any(r.get("status") for r in rows): status_only=True
                 except (KeyError,ValueError,TypeError): status_only=True
@@ -374,7 +493,7 @@ def light_data():
             lamp_codes.clear()
             lamp_codes.update({r["id"]:lamp_code(r) for r in rows if r["id"] in lights})
             lamp_cache=[dict(name=n,on=states.get(i)) for i,n in lights.items()]
-            print("Light readings",sum(x["on"] is not None for x in lamp_cache),"of 5",flush=True)
+            print("Light readings",sum(x["on"] is not None for x in lamp_cache),"of",len(lamp_cache),flush=True)
         except Exception as error:
             print("Light check",type(error).__name__,flush=True)
             token_until=0
