@@ -18,6 +18,7 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
 .pick{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--grid)}.pick input[type=checkbox]{width:24px;height:24px;accent-color:#12685d;flex:none}.pick input[type=text]{flex:1;min-width:0;font:16px Arial;padding:9px 11px;border:1px solid var(--grid);border-radius:9px;background:var(--page);color:var(--ink)}.pick input[type=text]:disabled{border-color:transparent;background:none;opacity:.75}.pick small{color:var(--soft)}
 .sort{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 8px 0 18px;background:var(--card)}.sort span{flex:1;min-width:0;overflow-wrap:anywhere}.sort button{border:0;background:none;color:var(--soft);font-size:24px;width:52px;height:52px;padding:0;cursor:grab;touch-action:none}.sort.held{background:var(--hover);box-shadow:0 3px 14px #0003;position:relative;z-index:1}#arrange h2{margin:20px 0 -4px 4px;font-size:16px}
+.switch{flex:none;width:52px;height:32px;border-radius:16px;background:#8596a1;position:relative;transition:background .2s}.switch:after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}[aria-checked=true] .switch{background:#12685d}[aria-checked=true] .switch:after{transform:translateX(20px)}.row:disabled{cursor:default}.row:disabled .switch{opacity:.4}@media(prefers-reduced-motion:reduce){.switch,.switch:after{transition:none}}@media(forced-colors:active){.switch{border:1px solid}.switch:after{background:ButtonText}}
 .hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
 @media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
@@ -31,8 +32,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <a class="row link" href="#arrange"><span class="i" aria-hidden="true">🔀</span><span class="t"><b>Arrange Home</b><small>Put your tiles in the order you like</small></span></a>
 <a class="row link" id="manage" href="./devices.html" target="_top" hidden><span class="i" aria-hidden="true">👥</span><span class="t"><b>Manage access</b><small>People, invitations and paired displays</small></span></a></div>
 <div class="list"><a class="row link" href="#about"><span class="i" aria-hidden="true">ℹ️</span><span class="t"><b>About</b><small id="short"></small></span></a></div>
-<div class="list"><div class="row" style="cursor:default"><span class="i" aria-hidden="true">📱</span><span class="t"><b id="me">This device</b><small id="how"></small></span></div></div>
-<button class="go plain" id="unpair" hidden>Disconnect this display</button>
+<div class="list"><button class="row" id="awake" role="switch" aria-checked="false" hidden><span class="i" aria-hidden="true">☀️</span><span class="t"><b>Keep screen on</b><small id="awakeNote">While the dashboard is open on this device</small></span><span class="switch" aria-hidden="true"></span></button>
+<div class="row" style="cursor:default"><span class="i" aria-hidden="true">📱</span><span class="t"><b id="me">This device</b><small id="how"></small></span></div></div>
+<button class="go plain" id="leave" hidden></button>
 </div>
 <div id="connections" hidden><div class="list" id="services"></div><p class="note" id="foot"></p></div>
 <div id="arrange" hidden><p class="note">Drag the handles to change the order. This changes Home on this device only, so each screen can have its own.</p><div id="orders"></div><button class="go plain" id="reset">Reset to the original order</button></div>
@@ -201,8 +203,8 @@ async function load(){
  clearTimeout(timer);theme()
  const id=++run
  el('me').textContent=who?'Logged in as '+who.name:token?'Paired display':'Not logged in'
- el('how').textContent=who?'To log out, use Log out on the Home page.':token?'This screen was paired by the owner.':'Go back Home to log in.'
- el('unpair').hidden=!token||!!who
+ el('how').textContent=who?(who.role==='owner'?'Owner':'Invited member'):token?'This screen was paired by the owner.':'Go back Home to log in.'
+ el('leave').hidden=!token;el('leave').textContent=who?'Log out':'Disconnect this display';delete el('leave').dataset.sure
  if(!token){el('overall').textContent='Log in to see your connections';return}
  const r=await ask('/connections')
  if(id!==run)return
@@ -216,12 +218,31 @@ async function load(){
  if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+' Retrying…')
  timer=setTimeout(load,fails>1?20000:4000)
 }
-el('unpair').onclick=()=>{
- if(el('unpair').dataset.sure!=='1'){el('unpair').dataset.sure='1';el('unpair').textContent='Tap again to disconnect';return}
- if(parent!==window){try{parent.disconnect();return}catch(e){}}
- for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who'])s.removeItem(k)
+el('leave').onclick=async()=>{
+ const b=el('leave')
+ // A display needs a new code to come back, so check first.
+ if(!who&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to disconnect';return}
+ if(parent!==window)try{parent.disconnect();return}catch(e){}
+ for(const s of [localStorage,sessionStorage])for(const k of ['mhome-reader','mhome-who','mhome-awake'])s.removeItem(k)
+ b.disabled=true
+ if(who)await Promise.race([fetch(api+'/auth/logout',{method:'POST',body:'{}',headers:{Authorization:'Bearer '+token},cache:'no-store',keepalive:true}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
  location.href='./'
 }
-page();about();load()
+// The Echo needs its own button on Home, because full screen has to start from a tap there.
+function awake(){
+ const on=localStorage.getItem('mhome-awake')==='1', can='wakeLock' in (parent!==window?parent:window).navigator
+ el('awake').hidden=!token||/Silk\//.test(navigator.userAgent);el('awake').disabled=!can
+ el('awake').setAttribute('aria-checked',can&&on)
+ if(!can)el('awakeNote').textContent='Not available in this browser'
+}
+el('awake').onclick=()=>{
+ const on=el('awake').getAttribute('aria-checked')!=='true'
+ try{
+ if(on)localStorage.setItem('mhome-awake','1');else localStorage.removeItem('mhome-awake')
+ if(parent!==window)parent.keepAwake(on)
+ }catch(e){warn('This device can’t save that setting.')}
+ awake()
+}
+awake();page();about();load()
 </script>
 </body></html>
