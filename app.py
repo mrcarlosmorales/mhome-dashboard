@@ -25,21 +25,93 @@ lock = threading.Lock()
 client = None
 next_read = 0
 reading = None
+sense_state = "unavailable"
+
+import logins
+from sense_energy.sense_exceptions import SenseMFARequiredException
+vault = logins.Vault(lambda *a:db(*a))
+
+def in_render(name):
+    """Whether a password is still kept in Render, from before MHome could do without one."""
+    return bool(os.getenv(name.upper()+"_EMAIL") and os.getenv(name.upper()+"_PASSWORD"))
+
+def saved_login(name, fresh=False):
+    try: return vault.token(name,fresh)
+    except Exception as error:
+        print("Saved login",name,type(error).__name__,flush=True)
+        # With a password to fall back on, a database problem doesn't stop the readings.
+        if in_render(name): return None
+        raise
+
+def set_up(name):
+    if in_render(name): return True
+    try: return vault.record(name) is not None
+    except Exception: return True
+
+class SenseLogin(api.Senseable):
+    """Saves each renewed connection, because Sense replaces it every time."""
+    fresh = False
+    def _set_auth_data(self, data):
+        super()._set_auth_data(data)
+        if getattr(self,"sense_monitor_id",None): self.remember()
+    def set_monitor_id(self, monitor):
+        super().set_monitor_id(monitor)
+        if self.fresh: self.remember()
+    def remember(self):
+        try: vault.save("sense",{"access":self.sense_access_token,"user":self.sense_user_id,"device":self.device_id,
+                                 "refresh":self.refresh_token,"monitor":self.sense_monitor_id},self.fresh)
+        except Exception as error: print("Saving Sense",type(error).__name__,flush=True)
+        self.fresh = False
+    def renew_auth(self):
+        try: super().renew_auth()
+        except api.SenseAuthenticationException as error:
+            if any(code in str(error) for code in ("400","401","403")): raise logins.NotConnected()
+            raise
+
+def sense_from(saved):
+    made = SenseLogin()
+    made.load_auth(saved["access"],saved["user"],saved["device"],saved["refresh"])
+    made.set_monitor_id(saved["monitor"])
+    return made
+
+def sense_with_password(email, password):
+    made = SenseLogin()
+    made.fresh = True
+    made.authenticate(email,password)
+    return made
+
+def sense_read():
+    global client
+    tried = None
+    for again in (False,True):
+        if client is None:
+            saved = saved_login("sense",again)
+            # Another copy of the service may have just renewed it, as during a deploy.
+            if saved and saved["refresh"]!=tried: client = sense_from(saved)
+            elif in_render("sense"): client = sense_with_password(os.environ["SENSE_EMAIL"],os.environ["SENSE_PASSWORD"])
+            else: raise logins.NotConnected()
+        try:
+            client.update_realtime()
+            return round(client._realtime["w"])
+        except logins.NotConnected:
+            tried, client = client.refresh_token, None
+    if in_render("sense"):
+        client = sense_with_password(os.environ["SENSE_EMAIL"],os.environ["SENSE_PASSWORD"])
+        client.update_realtime()
+        return round(client._realtime["w"])
+    raise logins.NotConnected()
 
 def current():
-    global client, next_read, reading
+    global client, next_read, reading, sense_state
     with lock:
         if time.monotonic() >= next_read:
             try:
-                if client is None:
-                    instance = api.Senseable()
-                    instance.authenticate(os.environ["SENSE_EMAIL"], os.environ["SENSE_PASSWORD"])
-                    client = instance
-                client.update_realtime()
-                reading = round(client._realtime["w"])
+                reading, sense_state = sense_read(), "ok"
                 next_read = time.monotonic() + 60
-            except Exception:
+            except Exception as error:
+                print("Sense check",type(error).__name__,flush=True)
                 client = reading = None
+                sense_state = "connect" if isinstance(error,logins.NotConnected) and set_up("sense") else "unavailable"
                 next_read = time.monotonic() + 300
         return reading
 
@@ -89,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.2"
+VERSION = "1.3"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -102,6 +174,8 @@ def connections():
     """How each service is doing. No logins, keys or IDs."""
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
+    if set_up("ecobee"): climate_live.start()
+    climate=climate_live.get(1) if set_up("ecobee") else {}
     def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off")
     watts,lights,heater=current(),light_data(),rheem_data()
     net=unifi_live.get(1) if unifi_ready() else {}
@@ -109,8 +183,9 @@ def connections():
     sensors=temps.get("list") or []
     fans=fans_data() or {}
     return {
-        "sense":service(bool(os.getenv("SENSE_EMAIL")),{"state":"ok" if watts is not None else "unavailable"},watts=watts),
+        "sense":service(set_up("sense"),{"state":"ok" if watts is not None else sense_state},watts=watts),
         "rheem":service(heater is not None,heater or {}),
+        "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
         "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
@@ -171,7 +246,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ("/sense","/events","/internet","/energy","/water","/light","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -221,7 +296,18 @@ def handle(env,start):
         why=choose_lights(key,ask.get("lights") if isinstance(ask,dict) else None)
         if not why: announce()
         return reply("200 OK",{"ok":not why,"why":why})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/connections"):
+    if path=="/login":
+        # Logging in to, or disconnecting, one of the services. Only an owner can.
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        if not master:
+            if not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+            if not owner_login(key,token): return reply("403 Forbidden")
+        size=int(env.get("CONTENT_LENGTH") or 0)
+        if not 0<size<=2048: return reply("413 Content Too Large")
+        try: ask=json.loads(env["wsgi.input"].read(size))
+        except ValueError: ask=None
+        return reply("200 OK",{"result":login_step(ask if isinstance(ask,dict) else {})})
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -263,17 +349,23 @@ def handle(env,start):
     if path=="/energy": return reply("200 OK",energy_page(env.get("QUERY_STRING","")))
     if path=="/water": return reply("200 OK",water_page())
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
+    if path=="/climate": return reply("200 OK",{"climate":climate_live.get(12) if set_up("ecobee") else {"state":"off"}})
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     if path=="/connections":
-        return reply("200 OK",{"owner":admin or owner_login(key,token),"services":connections(),"version":VERSION})
+        owner,services=admin or owner_login(key,token),connections()
+        if owner:
+            for name in LOGINS: services[name].update(login_facts(name))
+        return reply("200 OK",{"owner":owner,"services":services,"version":VERSION})
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
+    if set_up("ecobee"): climate_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
-    return reply("200 OK", {"watts":watts,"lights":lights,"control":True,"rheem":rheem,"fans":fans_data(),
+    return reply("200 OK", {"watts":watts,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights,"control":True,"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
-                            "temps":mocreo_live.get(1) if mocreo_ready() else None})
+                            "temps":mocreo_live.get(1) if mocreo_ready() else None,
+                            "climate":climate_live.get(1) if set_up("ecobee") else None})
 
 # The last fan reading the app passed along. It is kept in the database so a restart doesn't lose it.
 fans_key = "mhome:fans:v1"
@@ -515,12 +607,13 @@ rheem_busy = False
 rheem_ids = None
 
 class RheemLogin(Exception): pass
+class RheemEnded(Exception): pass
 
 def rheem_post(path, body, token=""):
     headers = dict(RHEEM_HEADERS)
     if token: headers["ClearBlade-UserToken"]=token
     response = requests.post(RHEEM_API+path,headers=headers,json=body,timeout=6,allow_redirects=False)
-    if not token and response.status_code in (400,401,403): raise RheemLogin()
+    if response.status_code in (400,401,403): raise RheemEnded() if token else RheemLogin()
     if response.status_code!=200: raise ValueError("Unavailable")
     return response.json()
 
@@ -550,40 +643,55 @@ def heater_state(row):
 def rheem_data():
     # Refresh in the background so a slow Rheem reply never delays Sense or lights.
     global rheem_busy
-    email, password = os.getenv("RHEEM_EMAIL"), os.getenv("RHEEM_PASSWORD")
-    if not email or not password: return None
+    if not set_up("rheem"): return None
     worker = None
     with rheem_lock:
         if not rheem_busy and (rheem_cache is None or time.monotonic()>=rheem_next):
-            worker = threading.Thread(target=read_rheem,args=(email,password),daemon=True)
+            worker = threading.Thread(target=read_rheem,daemon=True)
             worker.start()
             rheem_busy = True
     if worker and rheem_cache is None: worker.join(2)
     return rheem_cache or {"state":"loading"}
 
-def read_rheem(email, password):
-    global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids
+def rheem_login(email, password):
+    auth=rheem_post("/user/auth",{"email":email,"password":password})
+    if not auth.get("options",{}).get("success"): raise RheemLogin()
+    try: vault.save("rheem",auth["user_token"],True)
+    except Exception as error: print("Saving Rheem",type(error).__name__,flush=True)
+    return auth["user_token"]
+
+rheem_misses = 0
+def read_rheem():
+    global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids, rheem_misses
     now = time.monotonic()
     token, wait = rheem_token, 300
     try:
-        if not token:
-            auth=rheem_post("/user/auth",{"email":email,"password":password})
-            if not auth.get("options",{}).get("success"): raise RheemLogin()
-            token=auth["user_token"]
-        data=rheem_post("/code/"+RHEEM_APP+"/getUserDataForApp",{"resource":"friedrich"},token)
+        def ask(token): return rheem_post("/code/"+RHEEM_APP+"/getUserDataForApp",{"resource":"friedrich"},token)
+        # After several failures try a new login, in case Rheem doesn't say plainly that the old one ended.
+        if not token and (rheem_misses<3 or not in_render("rheem")): token=saved_login("rheem") or ""
+        data=None
+        if token:
+            try: data=ask(token)
+            except RheemEnded: token=""
+        if data is None:
+            if not in_render("rheem"): raise logins.NotConnected()
+            token=rheem_login(os.environ["RHEEM_EMAIL"],os.environ["RHEEM_PASSWORD"])
+            data=ask(token)
         if not data.get("success"): raise ValueError("Unavailable")
         # "equiptments" is Rheem's own spelling.
         heater=next((e for place in data["results"]["locations"]
                      for e in place.get("equiptments",[]) if e.get("device_type")=="WH"),None)
         result=heater_state(heater) if heater else {"state":"missing"}
         rheem_ids=(str(heater.get("device_name")),str(heater.get("serial_number"))) if heater else None
+        rheem_misses=0
         print("Rheem reading",result["state"],flush=True)
     except Exception as error:
         # Wait an hour after a rejected login so retries cannot lock the account.
         rejected=isinstance(error,RheemLogin)
         print("Rheem check",type(error).__name__,flush=True)
         token=""
-        result={"state":"login" if rejected else "unavailable"}
+        rheem_misses+=1
+        result={"state":"login" if rejected else "connect" if isinstance(error,logins.NotConnected) else "unavailable"}
         if rejected: wait=3600
     with rheem_lock:
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
@@ -842,6 +950,76 @@ def read_mocreo():
     return {"state":"ok","list":sorted((sensor_state(r) for r in rows),key=lambda s:s["name"].lower())[:24]}
 
 mocreo_live = Background("Mocreo",read_mocreo,120)
+
+# ecobee asks apps not to read more often than every 3 minutes.
+import ecobee
+thermostats = ecobee.Ecobee(vault)
+climate_live = Background("ecobee",thermostats.read,180)
+
+# Logging in from Settings. The email and password are used once and never saved or written to the log.
+LOGINS = ("sense","rheem","ecobee")
+sense_waiting = {}
+
+def login_facts(name):
+    try: since=(vault.record(name) or {}).get("since")
+    except Exception: since=None
+    return {"since":since or None,"render":in_render(name)}
+
+def reread(name):
+    """Take a new reading now instead of waiting for the next turn."""
+    global client, next_read, rheem_token, rheem_cache, rheem_next, rheem_misses
+    if name=="sense":
+        with lock: client,next_read=None,0
+    elif name=="rheem":
+        for _ in range(100):
+            if not rheem_busy: break
+            time.sleep(.1)
+        with rheem_lock: rheem_token,rheem_cache,rheem_next,rheem_misses="",None,0,0
+    else:
+        if climate_live.busy: climate_live.idle.wait(5)
+        with climate_live.lock: climate_live.value,climate_live.due=None,0
+
+def login_sense(email, password):
+    try: sense_with_password(email,password)
+    except SenseMFARequiredException: raise logins.Refused("method")
+    except api.SenseAuthenticationException as error:
+        raise logins.Refused("login") if any(c in str(error) for c in ("400","401","403")) else ValueError("Unavailable")
+    return "ok"
+
+def login_step(ask):
+    """One step of logging in. Returns what the owner should see next."""
+    name,step=ask.get("service"),ask.get("step")
+    if name not in LOGINS: return "failed"
+    try:
+        if step=="login":
+            email,password=ask.get("email"),ask.get("password")
+            if not all(isinstance(v,str) and 0<len(v)<=200 for v in (email,password)) or "@" not in email: return "empty"
+            if not vault.allowed(name): return "wait"
+            email=email.strip()
+            if name=="ecobee": result=thermostats.connect(email,password)
+            elif name=="sense": result=login_sense(email,password)
+            else:
+                rheem_login(email,password)
+                result="ok"
+        elif step=="code" and name=="ecobee":
+            code=re.sub(r"[\s-]","",str(ask.get("code") or ""))
+            if not re.fullmatch("[0-9]{6}",code): return "code"
+            result=thermostats.code(code)
+        elif step=="disconnect":
+            if in_render(name): return "render"
+            if name=="ecobee": thermostats.forget()
+            else: vault.forget(name)
+            result="ok"
+        else: return "failed"
+        # Logging in only counts if the connection was really saved.
+        if result=="ok" and step!="disconnect" and not vault.token(name,True): return "failed"
+    except logins.Refused as error: return str(error)
+    except RheemLogin: return "login"
+    except Exception as error:
+        print("Login",name,type(error).__name__,flush=True)
+        return "failed"
+    if result=="ok": reread(name)
+    return result
 
 # Read-only Sense details for the Energy page. They reuse the login that current() keeps.
 SENSE_SCALES = {"day":(23,25),"week":(7,7),"month":(28,31),"year":(12,12)}

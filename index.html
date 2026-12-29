@@ -81,7 +81,7 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <script>
 const el=id=>document.getElementById(id)
 // Tesla is hidden until connected, and Fans until the app shares a reading. Add [id,title] here to show a card.
-document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
+document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['climateCard','🏠 ecobee'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'||id==='climateCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let lock,active=false
 function tick(){
  const d=new Date(),h=d.getHours()
@@ -186,7 +186,7 @@ function arranged(list,order,name){
  return [...list].sort((a,b)=>at(a)-at(b))
 }
 function placeCards(){
- const cards=el('cards'), tiles=arranged(['senseCard','rheemCard','fansCard','netCard'],layout.cards,x=>x).map(el)
+ const cards=el('cards'), tiles=arranged(['senseCard','rheemCard','climateCard','fansCard','netCard'],layout.cards,x=>x).map(el)
  if(tiles.some((t,i)=>cards.children[i]!==t))cards.append(...tiles)
  const shown=tiles.filter(t=>!t.hidden)
  for(const t of tiles)t.classList.toggle('wide',shown.length%2===1&&t===shown[shown.length-1])
@@ -274,9 +274,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEvents(
 function drawRheem(r){
  const card=el('rheemCard')
  const ok=!!r&&r.state==='ok'
- const problems={loading:'Checking…',offline:'Water heater offline',missing:'No water heater found',login:'Check Rheem login',unavailable:'Rheem unavailable'}
+ const problems={loading:'Checking…',offline:'Water heater offline',missing:'No water heater found',login:'Check Rheem login',connect:'Log in again in Settings',unavailable:'Rheem unavailable'}
  card.querySelector('b').textContent=ok&&Number.isFinite(r.target)?r.target+'°F':'—'
  card.querySelector('span').textContent=ok?[Number.isFinite(r.target)?'Set temp':'',r.mode,r.heating===true?'Heating':r.heating===false?'Idle':'',Number.isFinite(r.hot)?r.hot+'% hot water':''].filter(Boolean).join(' · ')||'Connected':r?problems[r.state]||'Rheem unavailable':'Not connected'
+}
+function drawClimate(r){
+ const card=el('climateCard'), list=r&&r.state==='ok'&&r.list||[], first=list[0]
+ const problems={loading:'Checking…',connect:'Log in again in Settings',offline:'Thermostat offline',missing:'No thermostat found'}
+ const whole=t=>Number.isFinite(t)?Math.round(t)+'°':'', doing={heating:'Heating',cooling:'Cooling',fan:'Fan only',idle:'Idle'}
+ card.hidden=!r;placeCards()
+ card.querySelector('b').textContent=list.length?list.map(t=>whole(t.temp)||'—').join(' · ')+(list.some(t=>whole(t.temp))?'F':''):'—'
+ const set=t=>[whole(t.heat),whole(t.cool)].filter(Boolean).join(' to ')
+ card.querySelector('span').textContent=list.length>1?list.map(t=>t.name+' '+(t.online?(t.mode==='Off'?'off':doing[t.doing]||'').toLowerCase():'offline')).join(' · ')
+  :first?[first.mode==='Off'?'Off':doing[first.doing],set(first)?'Set to '+set(first):'',first.comfort].filter(Boolean).join(' · '):r?problems[r.state]||'ecobee unavailable':''
 }
 function readAt(seconds){
  const d=new Date(seconds*1000)
@@ -362,7 +372,7 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-const pages={energy:'Energy',water:'Water heater',fans:'Fans',internet:'Internet',settings:'Settings'}
+const pages={energy:'Energy',water:'Water heater',climate:'ecobee',fans:'Fans',internet:'Internet',settings:'Settings'}
 // The app draws its own bar at the bottom. It needs to know what is open.
 const appBar=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.page
 let openNow='home'
@@ -382,7 +392,7 @@ function openOver(link,page){
  link.onclick=e=>{if(active||appBar){e.preventDefault();openPage(page)}}
 }
 openOver(el('net'),'settings')
-for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
+for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['climateCard','climate','ecobee'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
  openOver(link,page)
@@ -400,7 +410,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawInternet();drawTemps();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -419,18 +429,19 @@ async function sense(){
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
+ drawClimate(data.climate)
  drawInternet(data.internet)
  drawTemps(data.temps)
- const broken=r=>!!r&&['login','key','unavailable','missing'].includes(r.state)
- const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps].some(broken)
+ const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
+ const bad=!Number.isFinite(data.watts)||!lights.some(l=>typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate].some(broken)
  el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
- else drawSense('—','Sense unavailable')
+ else drawSense('—',data.sense==='connect'?'Log in again in Settings':data.sense==='off'?'Not connected':'Sense unavailable')
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawInternet();drawTemps();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun

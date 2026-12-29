@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>ecobee · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{max-width:860px}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+.unit{margin:14px 0}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.now{font-size:64px;font-weight:600;line-height:1.05;letter-spacing:-2px}.doing{font-weight:600;padding:7px 14px;border-radius:18px;background:var(--tint)}.doing.heating{background:#b4471a;color:#fff}.doing.cooling{background:#1f69bd;color:#fff}.unit h3{font-size:16px;margin:18px 0 4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:16px}.facts small{color:var(--soft);display:block}.facts b{font-size:20px}.line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--grid)}.line span:last-child{text-align:right}.line small{color:var(--soft);display:block}.warnbox{background:#fff1d6;color:#5b3c00;border-radius:12px;padding:10px 14px;margin-top:12px}.night .warnbox{background:#4a3812;color:#ffe6b0}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:.55}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+@media(max-width:640px){body{padding:12px 14px 30px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1>ecobee</h1></header>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<p class="note" id="when"></p>
+<p class="note">View only. Use the ecobee app or the thermostat to change anything.</p>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let timer, run=0, fails=0, last=null
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const deg=t=>Number.isFinite(t)?(Math.round(t*10)/10)+'°F':'—', whole=t=>Math.round(t)+'°F'
+const doing={heating:'Heating',cooling:'Cooling',fan:'Fan only',idle:'Idle'}, held={hold:'on hold',vacation:'vacation',smart:'set by ecobee'}
+const words={off:'ecobee isn’t set up yet.',connect:'ecobee needs a new login. The owner can do that in Settings, under Connections.',loading:'Checking…',missing:'No thermostat was found in this ecobee account.',offline:'The thermostat is offline.'}
+function draw(){
+ const list=last&&last.list||[]
+ el('tiles').replaceChildren(...list.map(t=>{
+ const card=make('div',undefined,'card unit'), top=make('div',undefined,'top'), left=make('div'), facts=make('div',undefined,'facts')
+ left.append(make('h2',t.name),make('div',t.online&&Number.isFinite(t.temp)?whole(t.temp):'—','now'))
+ top.append(left,make('span',!t.online?'Offline':t.mode==='Off'?t.doing==='fan'?'Off · Fan on':'Off':doing[t.doing]||'Unknown','doing '+(t.online?t.doing||'':'')))
+ const set=[Number.isFinite(t.heat)?['Heat to',whole(t.heat)]:0,Number.isFinite(t.cool)?['Cool to',whole(t.cool)]:0]
+ for(const f of [...set,['Mode',t.mode],['Comfort setting',t.comfort?t.comfort+(t.hold?' · '+held[t.hold]:''):t.hold?'On hold':''],['Humidity',Number.isFinite(t.humidity)?t.humidity+'%':''],['Fan',t.fan?t.fan+(t.fanning?' · running':''):'']])if(f&&f[1]){const d=make('div');d.append(make('small',f[0]),make('b',f[1]));facts.append(d)}
+ card.append(top,facts)
+ for(const a of t.alerts)card.append(make('div','⚠️ '+a,'warnbox'))
+ if(t.sensors.length){
+ card.append(make('h3','Sensors'))
+ for(const s of t.sensors){const r=make('div',undefined,'line'), n=make('span',s.name);const more=[s.occupied===true?'Occupied':s.occupied===false?'Not occupied':'',Number.isFinite(s.humidity)?s.humidity+'% humidity':''].filter(Boolean).join(' · ');if(more)n.append(make('small',more));r.append(n,make('b',Number.isFinite(s.temp)?deg(s.temp):'No reading'));card.append(r)}
+ }
+ return card
+ }))
+ el('when').textContent=!last?'':list.length?'Read '+new Date(last.seen*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Updates about every 3 minutes.':words[last.state]||'ecobee isn’t responding. MHome will keep trying.'
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/climate',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){fails=0;last=next.climate;warn('');draw();timer=setTimeout(load,next.climate.state==='loading'?4000:60000);return}
+ if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(last)draw()
+ if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+load()
+</script>
+</body></html>
