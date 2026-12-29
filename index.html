@@ -432,6 +432,16 @@ function drawFans(r){
  note.classList.toggle('warn',old)
 }
 // The MHome app calls this with each reading while it's open on the home Wi-Fi.
+// iOS can give this device a new address for alerts, and logging in again gives it a new login. Pass either along.
+async function keepAlerts(){
+ const bell=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.alerts
+ try{
+ const kept=JSON.parse(localStorage.getItem('mhome-alerts'));if(!bell||!kept||!key)return
+ const now=await bell.postMessage({step:'status'}), sent=now.token+key.slice(-8);if(!now.token||sent===kept.sent)return
+ const r=await fetch(api+'/alerts',{method:'POST',body:JSON.stringify({step:'phone',phone:now.token,wants:kept.wants}),headers:{Authorization:'Bearer '+key},cache:'no-store'})
+ if(r.ok&&(await r.json()).result==='ok')localStorage.setItem('mhome-alerts',JSON.stringify({wants:kept.wants,sent}))
+ }catch(e){}
+}
 async function shareFans(fans){
  const token=key, body=JSON.stringify({fans}), now=Date.now()
  if(!token||now<fanNext&&(body===fanSent||!fanSent))return
@@ -588,6 +598,6 @@ applyLayout()
 window.addEventListener('storage',e=>{if(e.key==='mhome-layout')applyLayout();if(e.key==='mhome-renewed')sense()})
 window.addEventListener('offline',sense)
 window.addEventListener('online',sense)
-sense()
+sense();keepAlerts()
 if(location.hash==='#pair'){history.replaceState(null,'',location.pathname);if(!key)openPair()}
 </script>
