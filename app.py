@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -191,7 +191,8 @@ def connections():
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
-        "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra)),
+        "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra),
+            lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
         "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
@@ -274,9 +275,11 @@ def handle(env,start):
         if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
         try: ask=json.loads(env["wsgi.input"].read(min(512,int(env.get("CONTENT_LENGTH") or 0))))
         except ValueError: ask=None
-        if not isinstance(ask,dict) or type(ask.get("light")) is not int or type(ask.get("on")) is not bool:
+        look=next((w for w in govee.EXTRAS if type(ask.get(w)) is int),None) if isinstance(ask,dict) and ask.get("via")=="govee" else None
+        if not isinstance(ask,dict) or not look and (type(ask.get("light")) is not int or type(ask.get("on")) is not bool):
             return reply("400 Bad Request")
-        if ask.get("via")=="govee": why=govee_lights.switch(ask.get("name"),ask["on"])
+        if look: why=govee_lights.change(ask.get("name"),look,ask[look])
+        elif ask.get("via")=="govee": why=govee_lights.switch(ask.get("name"),ask["on"])
         else: why=switch_light(ask["light"],ask.get("name"),ask["on"])
         if not why: announce()
         return reply("200 OK",{"ok":not why,"why":why,"lights":all_lights()})
@@ -974,7 +977,8 @@ lg_live = Background("LG",lg.read,180)
 
 # Govee lights join the others. It decides for itself when a new reading is due.
 import govee
-govee_lights = govee.Govee(vault,lambda:announce())
+roof_key = "mhome:roof:v1"
+govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device))
 govee_live = Background("Govee",govee_lights.read,10)
 
 def all_lights():
@@ -1016,6 +1020,8 @@ def login_step(ask):
     name,step=ask.get("service"),ask.get("step")
     if name not in LOGINS: return "failed"
     try:
+        if step=="roof" and name=="govee":
+            return govee_lights.roof(ask.get("light")) or "ok"
         if step=="login" and name in ("lg","govee"):
             token=ask.get("token")
             if not isinstance(token,str) or not token.strip(): return "token"

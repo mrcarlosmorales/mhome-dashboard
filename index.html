@@ -21,10 +21,17 @@ body{font-size:16px;padding:14px}header,footer{flex-wrap:wrap;gap:10px;margin:10
 .room.on p{color:#ffeaa1}
 button.room{font:inherit;text-align:left;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}button.room:active{transform:scale(.98)}button.room:focus-visible{outline:3px solid #7fd1c4;outline-offset:2px}button.room[aria-disabled=true]{cursor:default;opacity:.65}
 .room.on:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffdc70}
+/* A light that can change color shows its color, with a button for the color panel. */
+.slot{position:relative;display:grid;min-width:0}.slot .room{padding-right:4.4vw}.room.hue{background:radial-gradient(circle at 13% 50%,var(--soft),transparent 60%),linear-gradient(115deg,#33405a,#24334a);border-color:var(--soft)}.room.hue svg{color:var(--hue);color:color-mix(in srgb,var(--hue) 50%,white);filter:drop-shadow(0 0 7px var(--hue))}.room.hue p{color:#dfe9f7}.room.hue:after{background:var(--hue)}
+.dot{position:absolute;right:.4vw;top:50%;transform:translateY(-50%);width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}.dot i{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0006;background:var(--hue,conic-gradient(red,#ff0,lime,cyan,blue,magenta,red))}.dot:focus-visible{outline:3px solid #7fd1c4;border-radius:12px}
+#tint{border:0;border-radius:22px;padding:22px;width:min(92vw,420px);box-sizing:border-box;background:#1b3043;color:#eef5fb;font-size:17px;max-height:92vh;overflow:auto}#tint::backdrop{background:#0009}#tint .bar{display:flex;align-items:center;justify-content:space-between;gap:12px}#tint h2{margin:0;font-size:22px;overflow-wrap:anywhere}#tint button{font:inherit}#tint .plainbtn{background:#2b465e;color:#fff;border:0;border-radius:99px;padding:11px 20px;font-weight:600;min-height:44px}#tint .plainbtn[aria-pressed=true]{background:#ffdc70;color:#2a2205}
+#tint fieldset{border:0;margin:18px 0 0;padding:0;min-width:0}#tint legend,#tint label.row{padding:0;font-weight:600;font-size:15px;color:#c3d5e8}#swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:10px}#swatches button,#swatches label{aspect-ratio:1;min-width:0;border-radius:50%;border:3px solid #ffffff40;padding:0;cursor:pointer;position:relative;overflow:hidden}#swatches [aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #7fd1c4}#swatches label{background:conic-gradient(red,#ff0,lime,cyan,blue,magenta,red)}#swatches input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#tint input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;border-radius:99px;margin:10px 0 0;background:#2b465e}#tint input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0008}#white{background:linear-gradient(90deg,#ffb35c,#fff4e5 55%,#cfe1ff)!important}#tint :focus-visible{outline:3px solid #7fd1c4;outline-offset:2px}#tint fieldset:disabled{opacity:.4}#tintnote{min-height:1.4em;margin:14px 0 0;color:#ffd9a0}
+#eaves{display:none}#eaves.lit{display:inline;opacity:var(--level,1)}#eaves .wash{fill:var(--hue);opacity:.2}#eaves .halo{fill:var(--hue);opacity:.45}#eaves .bulb{fill:var(--hue);fill:color-mix(in srgb,var(--hue) 55%,white)}
 .room.wait{border:1px dashed #60738d;color:#d3dfed;background:#1b2c4566}
 section{margin:1vw 0;align-items:stretch}article{padding:1vw 1.4vw}article b{margin:.4vw 0}main{height:20vw}main svg{width:54%}footer{padding:.8vw}
 @media(max-width:760px) and (orientation:portrait){
-main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}.room:last-child:nth-child(odd){grid-column:1/-1}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
+main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-radius:18px}.ltop{margin-bottom:12px}.ltop h2{font-size:20px}#lightCount{font-size:13px}#rooms{grid-template-columns:1fr 1fr;gap:8px}.room{border-radius:12px;min-height:85px;gap:9px;padding:10px}.room svg{width:22px;height:30px}.room h3{font-size:15px}.room p{font-size:13px;margin-top:6px}#rooms>:last-child:nth-child(odd){grid-column:1/-1}.slot .room{padding-right:50px}.dot{right:2px}section{margin:12px 0}article:first-child{grid-column:auto}article{padding:14px}footer{padding:12px}}
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
@@ -62,6 +69,7 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <path class="wall" d="M206 190L290 136L374 190V248H206z"/><path class="trim" d="M194 194L290 130L386 194L381 201L290 140L199 201z"/>
 <path class="door" d="M232 200H348V248H232z"/><path d="M232 212h116M232 224h116M232 236h116M261 200v48M290 200v48M319 200v48" stroke="#b5aa9d" stroke-width="1.4"/>
 <path class="lamp" d="M218 203h6v9h-6zM356 203h6v9h-6z"/>
+<g id="eaves"></g>
 <path class="drive" d="M228 248H352L372 290H176z"/><path class="walk" d="M398 238H424Q424 262 392 268L364 273L359 261L384 258Q399 254 398 238z"/>
 <g class="bush"><circle cx="470" cy="236" r="9"/><circle cx="486" cy="238" r="8"/><circle cx="560" cy="238" r="8"/><circle cx="576" cy="236" r="9"/></g>
 <path d="M664 262l3-74h9l5 74z" fill="#6d5a48"/><g class="oak"><circle cx="672" cy="150" r="34"/><circle cx="642" cy="172" r="24"/><circle cx="700" cy="176" r="28"/><circle cx="668" cy="190" r="24"/></g>
@@ -71,6 +79,12 @@ main .far{fill:#5f8f7c}main .pine{fill:#2f6b4c}main .palm{fill:#3f7f4d}main .oak
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
 <div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><section id="cards"></section>
+<dialog id="tint" aria-labelledby="tintname"><div class="bar"><h2 id="tintname"></h2><button class="plainbtn" id="tintdone" type="button">Done</button></div>
+<p><button class="plainbtn" id="tinton" type="button"></button></p>
+<fieldset id="colors"><legend>Color</legend><div id="swatches"></div></fieldset>
+<fieldset id="whites"><label class="row" for="white">White: warm to cool</label><input id="white" type="range"></fieldset>
+<fieldset id="levels"><label class="row" for="level">Brightness <span id="levelnow"></span></label><input id="level" type="range"></fieldset>
+<p id="tintnote" role="status"></p></dialog>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -225,7 +239,7 @@ function drawLights(values=[]){
  const on=lamps.filter(l=>l.on===true).length
  el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for your lights'):on+' on'+(known<total?' · '+(total-known)+' unknown':' · '+total+' total')
  if(lampNote)el('lightCount').textContent=lampNote
- const rooms=el('rooms'), focused=rooms.contains(document.activeElement)?+document.activeElement.dataset.i:-1;rooms.textContent=''
+ const rooms=el('rooms'), spot=rooms.contains(document.activeElement)?document.activeElement.dataset:{}, focused=+(spot.i||-1), dotted=+(spot.dot||-1);rooms.textContent=''
  rooms.style.setProperty('--across',total>6?Math.ceil(total/2):total)
  arranged(lamps.map((lamp,i)=>({lamp,i})),layout.lights,x=>x.lamp.name).forEach(({lamp,i})=>{
  const can=control&&typeof lamp.on==='boolean', busy=i in switching
@@ -234,11 +248,88 @@ function drawLights(values=[]){
  const state=lamp.on===true?'on':lamp.on===false?'off':'wait'
  tile.className='room '+state;tile.dataset.i=i
  tile.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11 29C11 23 5 23 5 14a11 11 0 1 1 22 0c0 9-6 9-6 15Z"/><path d="M11 33h10m-8 4h6"/></svg><div><h3></h3><p></p></div>'
+ const hue=hueOf(lamp), able=lamp.can&&Object.keys(lamp.can).length
+ if(hue&&state==='on'){tile.classList.add('hue');tile.style.setProperty('--hue',hue);tile.style.setProperty('--soft',hue+'66')}
  tile.querySelector('h3').textContent=lamp.name||'Light '+(i+1)
  tile.querySelector('p').textContent=busy?(switching[i]?'Turning on…':'Turning off…'):state==='on'?'On':state==='off'?'Off':'Unknown'
- rooms.appendChild(tile)
+ if(able&&control){
+ const slot=document.createElement('div'), dot=document.createElement('button')
+ slot.className='slot';dot.className='dot';dot.type='button';dot.dataset.dot=i;dot.innerHTML='<i></i>';dot.setAttribute('aria-label','Color and brightness of '+lamp.name)
+ if(hue)dot.style.setProperty('--hue',hue)
+ dot.onclick=()=>openTint(lamp.name);slot.append(tile,dot);rooms.append(slot)
+ if(i===dotted)dot.focus()
+ }else rooms.appendChild(tile)
  if(i===focused&&can)tile.focus()
  })
+ drawTint();drawRoof()
+}
+// The chosen roof lights, drawn along the front of the house in the color they show now.
+function drawRoof(){
+ const g=el('eaves'), lamp=lampList.find(l=>l.roof)
+ if(!g.firstChild){
+ const spots=[], line=(x1,y1,x2,y2,n)=>{for(let k=0;k<=n;k++)spots.push([x1+(x2-x1)*k/n,y1+(y2-y1)*k/n])}
+ // Just under the overhang: the left peak, the stretch over the front door, then the right peak.
+ line(207,199,290,143.5,8);line(300.4,150.4,373,199,7);line(385,185,446,185,6);line(458,192.5,523,151.5,6);line(533.8,158.3,588,192.5,5)
+ for(const [rx,ry,down,name] of [[7,13,9,'wash'],[5,5,0,'halo'],[2.3,2.3,0,'bulb']])for(const [x,y] of spots){const c=document.createElementNS('http://www.w3.org/2000/svg','ellipse');c.setAttribute('cx',x.toFixed(1));c.setAttribute('cy',(y+down).toFixed(1));c.setAttribute('rx',rx);c.setAttribute('ry',ry);c.setAttribute('class',name);g.append(c)}
+ }
+ const lit=!!lamp&&lamp.on===true, bright=lamp&&lamp.look&&lamp.look.bright||100
+ g.setAttribute('class',lit?'lit':'')
+ if(lit){g.style.setProperty('--hue',hueOf(lamp)||'#fff1de');g.style.setProperty('--level',(.45+.55*bright/100).toFixed(2))}
+}
+// The color a light is showing, as #rrggbb. A white tone becomes a close match for the screen.
+function hueOf(lamp){
+ const look=lamp.look||{}, hex=n=>'#'+n.toString(16).padStart(6,'0')
+ if(look.color)return hex(look.color)
+ if(!look.kelvin)return ''
+ const stops=[[2000,255,179,92],[4500,255,241,222],[6500,250,251,255],[9000,207,225,255]], k=Math.min(9000,Math.max(2000,look.kelvin)), n=Math.max(1,stops.findIndex(s=>s[0]>=k)), a=stops[n-1], b=stops[n], t=(k-a[0])/(b[0]-a[0])
+ return '#'+[1,2,3].map(j=>Math.round(a[j]+(b[j]-a[j])*t).toString(16).padStart(2,'0')).join('')
+}
+let tinted='', tuning=false, sliding=false, wanted=null
+const tones=[['Red',0xff0000],['Orange',0xff6a00],['Yellow',0xffd000],['Green',0x00ff00],['Teal',0x00ffb0],['Light blue',0x00b7ff],['Blue',0x0000ff],['Purple',0x8000ff],['Magenta',0xff00ff],['Pink',0xff4f9a],['White',0xffffff]]
+function openTint(name){
+ tinted=name;sliding=false;wanted=null;el('tintnote').textContent=''
+ const box=el('tint');if(!box.open){if(box.showModal)box.showModal();else box.setAttribute('open','')}
+ drawTint()
+}
+function closeTint(){tinted='';const box=el('tint');if(box.open){if(box.close)box.close();else box.removeAttribute('open')}}
+function drawTint(){
+ if(!tinted)return
+ const lamp=lampList.find(l=>l.name===tinted&&l.can)
+ if(!lamp||!key||!control)return closeTint()
+ const can=lamp.can, look=lamp.look||{}, on=lamp.on===true
+ el('tintname').textContent=lamp.name
+ el('tinton').textContent=on?'On':lamp.on===false?'Off · tap to turn on':'Offline';el('tinton').setAttribute('aria-pressed',on);el('tinton').disabled=typeof lamp.on!=='boolean'
+ for(const [id,what] of [['colors','color'],['whites','kelvin'],['levels','bright']]){el(id).hidden=!can[what];el(id).disabled=!on}
+ for(const b of el('swatches').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.c===look.color)
+ if(sliding||tuning)return
+ for(const [id,what] of [['white','kelvin'],['level','bright']])if(can[what]){const n=el(id);n.min=can[what][0];n.max=can[what][1];n.value=look[what]||can[what][what==='bright'?1:0]}
+ el('levelnow').textContent=look.bright?look.bright+'%':''
+}
+async function tune(change){
+ // One change at a time. While one is on its way, only the latest choice waits.
+ if(tuning){wanted=change;return}
+ if(!tinted||!key)return
+ tuning=true
+ const token=key, name=tinted;let reply=null
+ el('tintnote').textContent='Changing…'
+ try{reply=await timed(api+'/light',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({via:'govee',name,...change}),redirect:'error'},30000)}catch(e){}
+ tuning=false
+ if(key!==token)return
+ const data=reply&&reply.data, why=data&&data.why, next=wanted;wanted=null
+ if(tinted===name)el('tintnote').textContent=data&&data.ok?'':why==='busy'?'Too many changes. Wait a minute.':why==='offline'?'This light is offline.':'Couldn’t change the light. Try again.'
+ if(data&&data.lights&&data.lights.length){revision++;drawLights(data.lights)}else drawTint()
+ if(next&&tinted===name)tune(next)
+}
+for(const [name,c] of tones){const b=document.createElement('button');b.type='button';b.dataset.c=c;b.title=name;b.setAttribute('aria-label',name);b.style.background='#'+c.toString(16).padStart(6,'0');b.onclick=()=>tune({color:c});el('swatches').append(b)}
+{
+ const own=document.createElement('label'), pick=document.createElement('input');own.title='Any color';pick.type='color';pick.id='anycolor';pick.setAttribute('aria-label','Any color');own.append(pick);el('swatches').append(own)
+ pick.oninput=()=>{clearTimeout(pick.timer);pick.timer=setTimeout(()=>tune({color:parseInt(pick.value.slice(1),16)}),600)}
+ el('tintdone').onclick=closeTint;el('tint').onclose=()=>{tinted=''};el('tint').onclick=e=>{if(e.target===el('tint'))closeTint()}
+ el('tinton').onclick=()=>{const i=lampList.findIndex(l=>l.name===tinted&&l.can);if(i>=0)flip(i,lampList[i])}
+ for(const [id,what] of [['white','kelvin'],['level','bright']]){
+ el(id).oninput=()=>{sliding=true;if(what==='bright')el('levelnow').textContent=el(id).value+'%'}
+ el(id).onchange=()=>{sliding=false;tune({[what]:+el(id).value})}
+ }
 }
 drawLights()
 let channel=null, revision=0

@@ -23,6 +23,7 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .hero{text-align:center;padding:18px 0 6px}.hero img{border-radius:19px}.hero h2{font-size:24px;margin-top:10px}.hero p{margin:4px 0 0}.facts div{display:flex;justify-content:space-between;gap:16px;padding:14px 18px}.facts span:last-child{color:var(--soft);text-align:right}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}[hidden]{display:none!important}
 @media(max-width:640px){body{padding:12px 14px 30px}.more{padding:0 18px 18px}.row{padding:12px 14px}}
+.roofpick{margin:16px 0}.roofpick label{display:block;margin-bottom:6px}.roofpick select{font:inherit;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.roofpick option{color:#162f40;background:#fff}.roofpick p:empty{display:none}
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">Settings</h1></header>
@@ -50,7 +51,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.5.0'
+const version='1.6.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -128,7 +129,7 @@ const kinds={
  sense:{icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
  rheem:{icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
  ecobee:{icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
- govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, and turn on or off',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
+ govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change color and brightness',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  lg:{icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
  lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'View only',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
@@ -143,6 +144,19 @@ async function ask(path,options={}){
  const res=await fetch(api+path,{...options,headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
  return {status:res.status,data:res.ok?await res.json():null}
  }catch(e){return {status:0,data:null}}finally{clearTimeout(limit)}
+}
+// Which Govee light is drawn along the roof of the house on Home.
+let roofNote=''
+function roofPicker(box,s){
+ const label=make('label','Roof lights on the house drawing'), pick=make('select');label.htmlFor=pick.id='roofpick'
+ pick.append(new Option('None','',false,!s.roof),...s.lights.map(n=>new Option(n,n,false,n===s.roof)))
+ pick.onchange=async()=>{
+ pick.disabled=true;roofNote='Saving…';note.textContent=roofNote
+ const r=await ask('/login',{method:'POST',body:JSON.stringify({service:'govee',step:'roof',light:pick.value})}), result=r.data&&r.data.result
+ roofNote=result==='ok'?(pick.value?'Saved. Home now shows these lights along the roof.':'Saved. The roof lights are hidden.'):r.status===403?'Only the owner can change this.':'Couldn’t save. Try again.'
+ await load();const now=el('roofpick');if(now)now.focus()
+ }
+ const wrap=make('div',undefined,'roofpick'), note=make('p',roofNote);note.setAttribute('role','status');wrap.append(label,pick,note);box.append(wrap)
 }
 function lightPicker(box){
  if(!picks){
@@ -209,7 +223,7 @@ function loginSetup(box,id,k,s){
  steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))}
  box.append(steps)
  const pat=field('loginEmail',keyed[id],{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
- box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights and turn them on or off.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
+ box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights, turn them on or off, and change their color and brightness.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
  go.textContent='Connect'
  form.onsubmit=e=>{e.preventDefault();const body={step:'login',token:pat.value};pat.value='';sendLogin(id,body,form)}
  form.append(go,stop);box.append(form)
@@ -260,6 +274,7 @@ function draw(){
  box.append(dl)
  if(id==='lights'&&data.owner&&s.state!=='off')lightPicker(box)
  if(id==='fans')fansSetup(box)
+ if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)
  if(logins.includes(id)&&data.owner)loginSetup(box,id,k,s)
  if(data.owner&&k.keys&&!logins.includes(id))box.append(make('p','To change the login: in Render, open Environment, edit '+k.keys+', then save.','note'))
  d.append(sum,box);rows.push(d)
