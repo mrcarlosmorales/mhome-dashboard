@@ -51,7 +51,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.7.0'
+const version='1.7.1'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}

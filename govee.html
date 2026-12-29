@@ -15,13 +15,13 @@ button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}#po
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
 #layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}#look{position:sticky;top:12px;padding:0;overflow:hidden}
 #scene{background:linear-gradient(#16263d,#3a4468);overflow:hidden}#scene svg{display:block;width:100%}#bar{height:74px;margin:44px 24px;border-radius:14px;background:#26303a}
-#caption{padding:12px 16px 14px}#caption b{display:block}#caption .note{margin:2px 0 0}
+#caption{padding:12px 16px 14px}#caption b{display:block}#views{margin-top:10px}#views button{min-height:44px;font-size:14px;padding:0 14px}.sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:8px}.sizes label{font-size:14px;color:var(--soft)}.sizes input{display:block;font:inherit;width:100%;min-height:44px;margin-top:4px;padding:8px 12px;border-radius:12px;border:1px solid var(--grid);background:var(--fill);color:var(--ink)}#cells small{display:block;font-size:10px;font-weight:400}#caption .note{margin:2px 0 0}
 #tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding:3px;scrollbar-width:none}#tabs button{flex:none}
 .dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:10px}.dots button,.dots label{aspect-ratio:1;min-height:0;width:100%;max-width:62px;padding:0;border-radius:50%;border:3px solid var(--grid);position:relative;overflow:hidden;cursor:pointer;background:var(--c)}.dots button[aria-pressed=true],.dots label.on{background:var(--c);border-color:var(--ink);box-shadow:0 0 0 3px var(--accent)}.dots .any{background:conic-gradient(red,#ff0,lime,cyan,blue,magenta,red)}.dots .none{background:linear-gradient(45deg,#26303a 46%,#e66 47% 53%,#26303a 54%)!important}
 .any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.any:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button i{display:inline-block;width:44px;height:14px;border-radius:7px;margin-right:9px;vertical-align:-2px;border:1px solid #0003}
 #mine{display:flex;flex-wrap:wrap;gap:8px}#mine label{width:46px;height:46px;border-radius:12px;border:2px solid var(--grid);position:relative;overflow:hidden;background:var(--c)}#mine button{min-width:46px}
-#cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(26px,1fr));gap:5px;margin-top:10px}#cells button{min-height:46px;padding:0;border-radius:8px;background:var(--c);border:2px solid var(--grid);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+#cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px;margin-top:10px}#cells button{min-height:46px;padding:0;border-radius:8px;background:var(--c);border:2px solid var(--grid);font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;border-radius:99px;margin:6px 0 0;background:var(--fill);border:1px solid var(--grid)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #9aa;box-shadow:0 1px 5px #0006}#white{background:linear-gradient(90deg,#ffb35c,#fff4e5 55%,#cfe1ff)}
 .line{display:flex;justify-content:space-between;gap:12px;font-weight:600}.line span{color:var(--soft)}
 #find{font:inherit;width:100%;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--grid);background:var(--fill);color:var(--ink)}
@@ -35,7 +35,7 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px
 <header><a id="back" href="./">‹ Home</a><h1 id="name">Light</h1><button id="power" type="button" hidden></button></header>
 <div id="alert" role="alert" hidden></div>
 <div id="layout" hidden>
-<div class="card" id="look"><div id="scene" class="night"><svg id="art" viewBox="40 60 660 230" aria-hidden="true"></svg><div id="bar" hidden></div></div><div id="caption" aria-live="polite"><b></b><p class="note"></p></div></div>
+<div class="card" id="look"><div id="scene" class="night"><svg id="art" viewBox="40 60 660 230" aria-hidden="true"></svg><div id="bar" hidden></div></div><div id="caption"><div aria-live="polite"><b></b><p class="note"></p></div><div class="chips" id="views"></div></div></div>
 <div>
 <div id="tabs" role="group" aria-label="Kind of look"></div>
 <div class="card" id="panel"></div>
@@ -51,6 +51,7 @@ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefi
 const button=(text,press,on)=>{const b=make('button',text);b.type='button';b.onclick=press;if(on!==undefined)b.setAttribute('aria-pressed',on);return b}
 // lamp is what the lights show. draft is what you're choosing. Nothing in draft reaches the lights until Apply.
 let lamp=null, can=null, draft={}, tab='', busy=false, timer, fails=0, say='', find='', brush=0xff0000, brushLevel=100
+let view=''
 let mine=[0xff0000,0x00c832], pattern='turns'
 const colors=[['Red',0xff0000],['Orange',0xff6a00],['Yellow',0xffd000],['Green',0x00ff00],['Teal',0x00ffb0],['Light blue',0x00b7ff],['Blue',0x0000ff],['Purple',0x8000ff],['Magenta',0xff00ff],['Pink',0xff4f9a],['White',0xffffff]]
 const sets=[['Christmas',[0xff0000,0x00c832]],['Candy cane',[0xff0000,0xffffff]],['4th of July',[0xff0000,0xffffff,0x0022ff]],['Halloween',[0xff6a00,0x7a00ff]],['Valentine',[0xff0033,0xff6fa8]],['St. Patrick',[0x00c832,0xffffff]],['Easter',[0xff8ac8,0xfff08a,0x8ae0ff,0xb8f28a]],['Autumn',[0xff6a00,0xffb000,0xc02000]],['Ocean',[0x0044ff,0x00b7ff,0x00ffd5]],['Rainbow',[0xff0000,0xff6a00,0xffd000,0x00ff00,0x00b7ff,0x0000ff,0x8000ff]]]
@@ -68,7 +69,7 @@ async function post(step,more={}){
  return {status:res.status,data:res.ok?await res.json():null}
  }catch(e){return {status:0,data:null}}finally{clearTimeout(limit)}
 }
-const problems={changed:'This light changed. Go back Home and open it again.',offline:'This light is offline.',busy:'Too many changes. Wait a minute, then try again.',partly:'Only part of the change got through. Tap Apply again.',failed:'Couldn’t change the lights. Try again.',connect:'Govee isn’t connected. The owner can connect it in Settings.'}
+const problems={changed:'This light changed. Go back Home and open it again.',offline:'This light is offline.',busy:'Too many changes. Wait a minute, then try again.',partly:'Only part of the change got through. Tap Apply again.',failed:'Couldn’t change the lights. Try again.',size:'Check the numbers. There must be at least 2 sections, and at least as many bulbs as sections.',connect:'Govee isn’t connected. The owner can connect it in Settings.'}
 // How a list of colors is laid along the sections.
 function lay(list,how,n){
  const mix=(a,b,t)=>[16,8,0].reduce((v,s)=>v|Math.round((a>>s&255)+((b>>s&255)-(a>>s&255))*t)<<s,0)
@@ -89,6 +90,7 @@ function preview(){
  let effect=lamp.effect
  if(draft.kind==='color'){effect=null;look.color=draft.color;delete look.kelvin}
  else if(draft.kind==='kelvin'){effect=null;look.kelvin=draft.kelvin;delete look.color}
+ else if(draft.kind==='sections'){const rest=Math.max(0,can.sections.all-draft.colors.length), fill=v=>Array(rest).fill(v);effect={...draft,colors:[...draft.colors,...fill(draft.colors[0])],...(draft.levels?{levels:[...draft.levels,...fill(can.sections.levels[1])]}:{})}}
  else if(draft.kind)effect=draft
  return {...lamp,on:lamp.on===true||dirty(),look,effect}
 }
@@ -99,43 +101,61 @@ function choose(change){
  if(bright!==undefined)draft.bright=bright;else delete draft.bright
  say='';drawPanel();drawLook()
 }
+// Move the preview along while a slider or color picker is still being dragged.
+function peek(change){draft={...(change.kind?{bright:draft.bright}:draft),...change};if(draft.bright===undefined)delete draft.bright;say='';drawLook()}
+// Clear a message after a few seconds, unless a newer one replaced it.
+function fade(){const was=say;setTimeout(()=>{if(say===was){say='';drawLook()}},4000)}
 function drawLook(){
  const next=preview(), seen=window.house?house.shows(next):{colors:[]}
- el('art').style.display=lamp.roof?'':'none';el('bar').hidden=lamp.roof
- if(window.house){if(lamp.roof)house.light(el('art'),next);el('bar').style.background=next.on?house.strip(next)||'#fff1de':'#26303a';el('bar').style.opacity=next.on?.45+.55*(next.look.bright||100)/100:1}
- el('caption').children[0].textContent=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
+ const home=(view||(lamp.roof||can.sections?'house':'strip'))==='house'
+ el('art').style.display=home?'':'none';el('bar').hidden=home
+ el('views').replaceChildren(button('On the house',()=>{view='house';drawLook()},home),button('Just the light',()=>{view='strip';drawLook()},!home))
+ if(!lamp.roof)el('views').append(button('Show on Home too',showHome))
+ if(window.house){if(home)house.light(el('art'),next);el('bar').style.background=next.on?house.strip(next)||'#fff1de':'#26303a';el('bar').style.opacity=next.on?.45+.55*(next.look.bright||100)/100:1}
+ const words=el('caption').firstChild.children
+ words[0].textContent=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
  const known=window.house&&house.says(next)
- el('caption').children[1].textContent=(known&&(!dirty()||next.effect)?known+'. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':dirty()?'Your lights haven’t changed yet.':lamp.roof?'As last reported by Govee or set here.':'To see a light on the house, the owner can pick it in Settings, under Govee.')
+ words[1].textContent=(known&&(!dirty()||next.effect)?known+'. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':dirty()?'Your lights haven’t changed yet.':'As last reported by Govee or set here.')
  el('go').hidden=!dirty()&&!say
  el('apply').hidden=el('undo').hidden=!dirty();el('apply').disabled=el('undo').disabled=busy||lamp.on===null
  el('apply').textContent=busy?'Applying…':lamp.on===false?'Turn on and apply':'Apply to lights'
  el('status').textContent=say||(dirty()?'Not applied yet':'')
 }
-const hex=n=>'#'+n.toString(16).padStart(6,'0')
-function anyColor(value,label,pick){
- const box=make('label',undefined,'any'), input=make('input');input.type='color';input.value=hex(value);input.setAttribute('aria-label',label);input.onchange=()=>pick(parseInt(input.value.slice(1),16));box.append(input);return box
+// Keep these lights on the house drawing on Home as well. Only the owner can choose that.
+async function showHome(){
+ if(busy)return
+ busy=true;say='Saving…';drawLook()
+ let status=0,result=''
+ try{const r=await fetch(api+'/login',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({service:'govee',step:'roof',light:name}),cache:'no-store',redirect:'error'});status=r.status;if(r.ok)result=(await r.json()).result}catch(e){}
+ busy=false
+ if(result==='ok'){lamp={...lamp,roof:true};say='Saved. Home now shows these lights on the house.';fade()}else say=status===403?'Only the owner can choose the lights shown on Home.':'Couldn’t save. Try again.'
+ draw()
 }
-function dots(now,pick,none){
+const hex=n=>'#'+n.toString(16).padStart(6,'0')
+function anyColor(value,label,pick,live){
+ const box=make('label',undefined,'any'), input=make('input');input.type='color';input.value=hex(value);input.setAttribute('aria-label',label);if(live)input.oninput=()=>live(parseInt(input.value.slice(1),16));input.onchange=()=>pick(parseInt(input.value.slice(1),16));box.append(input);return box
+}
+function dots(now,pick,none,live){
  const box=make('div',undefined,'dots')
  for(const [label,c] of colors){const b=button('',()=>pick(c),c===now);b.style.setProperty('--c',hex(c));b.setAttribute('aria-label',label);b.title=label;box.append(b)}
- const any=anyColor(now===undefined?0xff0000:now,'Any color',pick);if(now!==undefined&&now!==0&&!colors.some(([,c])=>c===now)){any.classList.add('on');any.style.background=hex(now)}
+ const any=anyColor(now===undefined?0xff0000:now,'Any color',pick,live);if(now!==undefined&&now!==0&&!colors.some(([,c])=>c===now)){any.classList.add('on');any.style.background=hex(now)}
  any.title='Any color';box.append(any)
  if(none){const b=button('',()=>pick(0),now===0);b.className='none';b.setAttribute('aria-label','Off');b.title='Off';box.append(b)}
  return box
 }
-function slider(id,label,range,value,change,suffix='%'){
+function slider(id,label,range,value,change,suffix='%',live){
  const wrap=make('div'), top=make('label',label+' ','line'), now=make('span',value+suffix), input=make('input');top.htmlFor=input.id=id;top.append(now);input.type='range';input.min=range[0];input.max=range[1];input.value=value
- input.oninput=()=>{now.textContent=input.value+suffix};input.onchange=()=>change(+input.value);wrap.style.marginTop='16px';wrap.append(top,input);return wrap
+ input.oninput=()=>{now.textContent=input.value+suffix;if(live)live(+input.value)};input.onchange=()=>change(+input.value);wrap.style.marginTop='16px';wrap.append(top,input);return wrap
 }
 const shown=kind=>draft.kind?draft.kind===kind?draft:null:lamp.effect&&lamp.effect.kind===kind?lamp.effect:null
 const panels={
- color(box){box.append(make('h2','One color'));const d=dots(draft.kind==='color'?draft.color:draft.kind||lamp.effect?undefined:lamp.look.color,c=>choose({kind:'color',color:c}));d.style.marginTop='14px';box.append(d)},
+ color(box){box.append(make('h2','One color'));const d=dots(draft.kind==='color'?draft.color:draft.kind||lamp.effect?undefined:lamp.look.color,c=>choose({kind:'color',color:c}),false,c=>peek({kind:'color',color:c}));d.style.marginTop='14px';box.append(d)},
  white(box){
  const now=draft.kind==='kelvin'?draft.kelvin:lamp.look.kelvin||can.can.kelvin[0]
- box.append(make('h2','White'));const s=slider('white','Warm to cool',can.can.kelvin,now,v=>choose({kind:'kelvin',kelvin:v}),'K');box.append(s)
+ box.append(make('h2','White'));const s=slider('white','Warm to cool',can.can.kelvin,now,v=>choose({kind:'kelvin',kelvin:v}),'K',v=>peek({kind:'kelvin',kelvin:v}));box.append(s)
  },
  many(box){
- const n=count(), now=shown('sections'), cells=now?now.colors:Array(n).fill(lamp.look.color||0xffffff), use=(list,how)=>{mine=[...list];pattern=how;choose({kind:'sections',colors:lay(mine,pattern,n)})}
+ const n=count(), now=shown('sections'), cells=now&&now.colors.length>=n?now.colors.slice(0,n):Array(n).fill(lamp.look.color||0xffffff), use=(list,how)=>{mine=[...list];pattern=how;choose({kind:'sections',colors:lay(mine,pattern,n)})}
  box.append(make('h2','Multiple colors'),make('h3','Ready-made'))
  const ready=make('div',undefined,'chips')
  for(const [label,list] of sets){const b=button(label,()=>use(list,pattern),!!now&&list.join()===mine.join()&&lay(list,pattern,n).join()===cells.join()), i=make('i');i.style.background='linear-gradient(90deg,'+list.map((c,k)=>hex(c)+' '+100*k/list.length+'% '+100*(k+1)/list.length+'%').join(',')+')';b.prepend(i);ready.append(b)}
@@ -149,10 +169,18 @@ const panels={
  const paint=dots(brush,c=>{brush=c;drawPanel()},true);paint.style.marginTop='10px';box.append(paint)
  if(can.sections.levels)box.append(slider('brush','Brightness for painted sections',can.sections.levels,Math.min(brushLevel,can.sections.levels[1]),v=>{brushLevel=v}))
  const row=make('div');row.id='cells'
- cells.forEach((c,k)=>{const b=button(String(k+1),()=>{
- const next=[...cells], levels=now&&now.levels?[...now.levels]:Array(n).fill(can.sections.levels?can.sections.levels[1]:100);next[k]=brush;levels[k]=brushLevel
+ cells.forEach((c,k)=>{const each=lamp.bulbs/can.sections.all, b=button(String(k+1),()=>{
+ const next=[...cells], levels=now&&now.levels?now.levels.slice(0,n):Array(n).fill(can.sections.levels?can.sections.levels[1]:100);next[k]=brush;levels[k]=brushLevel
  choose({kind:'sections',colors:next,...(can.sections.levels&&levels.some(v=>v!==levels[0]||v!==can.sections.levels[1])?{levels}:{})})
- });b.style.setProperty('--c',hex(c));b.setAttribute('aria-label','Section '+(k+1)+', '+hex(c));row.append(b)});box.append(row)
+ });b.style.setProperty('--c',hex(c));b.setAttribute('aria-label','Section '+(k+1)+', '+hex(c))
+ if(lamp.bulbs){const from=Math.round(k*each)+1, to=Math.round((k+1)*each);b.append(make('small',from===to?String(from):from+'–'+to))}
+ row.append(b)});box.append(row)
+ const over=can.sections.all-n
+ if(over>0)box.append(make('p','Govee’s service can’t reach sections '+(n+1)+' to '+can.sections.all+' one by one, so they take the color of section 1. For a pattern along the whole roof, use Animations.','note'))
+ box.append(make('h3','Your lights'),make('p',can.sections.told?'Each section is a group of bulbs that changes together.':'Govee reports '+can.sections.reach+' sections for these lights, whatever their real length. Enter your real numbers so the sections and the house match.','note'))
+ const sizes=make('div',undefined,'sizes'), put=(id,label,value)=>{const l=make('label',label), i=make('input');i.id=id;i.type='number';i.inputMode='numeric';i.min=2;i.max=1000;i.value=value||'';l.append(i);sizes.append(l);return i}
+ const bulbs=put('bulbs','Bulbs in total',lamp.bulbs), parts=put('parts','Sections, from the Govee app',can.sections.told?can.sections.all:'')
+ const keep=button('Save numbers',()=>{const r={bulbs:+bulbs.value,sections:+parts.value};if(!Number.isInteger(r.bulbs)||!Number.isInteger(r.sections)||r.sections<2||r.sections>100||r.bulbs<r.sections||r.bulbs>1000){say=problems.size;drawLook();return}draft={};quick('size',r)});sizes.append(keep);box.append(sizes)
  if(lamp.roof){const f=button(lamp.flip?'On':'Off',()=>quick('flip',{on:!lamp.flip}),lamp.flip), l=make('div',undefined,'switch');f.setAttribute('aria-label','Section 1 is on the right side of the house');l.append(make('span','Section 1 is on the right side of the house'),f);box.append(l)}
  },
  scenes(box){
@@ -197,7 +225,7 @@ function drawPanel(){
  if(label&&!document.activeElement.closest('#layout')){const back=[...el('layout').querySelectorAll('button,input')].find(n=>(n.id||n.getAttribute('aria-label')||n.textContent)===label);if(back)back.focus({preventScroll:true})}
 }
 function draw(){el('layout').hidden=false;drawPanel();drawLook()}
-el('bright').oninput=()=>{el('brightnow').textContent=el('bright').value+'%'}
+el('bright').oninput=()=>{el('brightnow').textContent=el('bright').value+'%';peek({bright:+el('bright').value})}
 el('bright').onchange=()=>choose({bright:+el('bright').value})
 el('undo').onclick=()=>{draft={};say='';draw()}
 el('power').onclick=()=>quick('power',{on:lamp.on!==true})
@@ -207,7 +235,8 @@ async function quick(step,more,done){
  busy=true;say='';draw()
  const r=await post(step,more);busy=false
  if(r.data&&r.data.light)lamp=r.data.light
- if(r.data&&r.data.ok){if(done)done()}else say=r.data&&problems[r.data.why]||problems.failed
+ if(r.data&&r.data.options)can=r.data.options
+ if(r.data&&r.data.ok){if(done)done();if(step==='size'){say='Saved';fade()}}else say=r.data&&problems[r.data.why]||problems.failed
  draw()
 }
 el('apply').onclick=async()=>{
@@ -215,7 +244,7 @@ el('apply').onclick=async()=>{
  const look={...draft};busy=true;say='Sending to your lights…';draw()
  const r=await post('apply',{look});busy=false
  if(r.data&&r.data.light)lamp=r.data.light
- if(r.data&&r.data.ok){draft={};say='Applied';setTimeout(()=>{if(say==='Applied'){say='';drawLook()}},3500)}
+ if(r.data&&r.data.ok){draft={};say='Applied';fade()}
  else say=r.data&&problems[r.data.why]||problems.failed
  draw()
 }

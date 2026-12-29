@@ -44,16 +44,21 @@ function shows(lamp){
 const hue=lamp=>{const c=shows(lamp).colors;return c.find(x=>x!=='#000000')||''}
 const strip=lamp=>{const c=shows(lamp).colors;return c.length>1?'linear-gradient(90deg,'+c.map((x,i)=>x+' '+(100*i/c.length)+'% '+(100*(i+1)/c.length)+'%').join(',')+')':c[0]||''}
 const says=lamp=>{const e=lamp.effect;return !e?'':e.kind==='sections'?(new Set(e.colors).size>1?new Set(e.colors).size+' colors':''):e.kind==='music'?'Music: '+e.name:e.name}
-const spots=[], line=(x1,y1,x2,y2,n)=>{for(let k=0;k<=n;k++)spots.push([x1+(x2-x1)*k/n,y1+(y2-y1)*k/n])}
 // Just under the overhang: the left peak, the stretch over the front door, then the right peak.
-line(207,199,290,143.5,8);line(300.4,150.4,373,199,7);line(385,185,446,185,6);line(458,192.5,523,151.5,6);line(533.8,158.3,588,192.5,5)
+const runs=[[207,199,290,143.5],[290,143.5,373,199],[385,185,446,185],[458,192.5,523,151.5],[523,151.5,588,192.5]], long=runs.map(([a,b,c,d])=>Math.hypot(c-a,d-b)), whole=long.reduce((a,b)=>a+b)
+// The real number of bulbs, evenly spaced. Past 80 they would run together, so 80 stand in for them.
+function place(bulbs){
+ const n=Math.max(12,Math.min(80,bulbs||37))
+ return Array.from({length:n},(_,i)=>{let at=whole*(i+.5)/n, k=0;while(k<runs.length-1&&at>long[k])at-=long[k++];const [a,b,c,d]=runs[k], t=at/long[k];return [a+(c-a)*t,b+(d-b)*t]})
+}
 const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 function fill(svg){svg.classList.add('house');svg.innerHTML=art}
 function light(svg,lamp){
  const g=svg&&svg.querySelector('.eaves')
  if(!g)return
- if(!g.firstChild)for(const [rx,ry,down,name] of [[7,13,9,'wash'],[5,5,0,'halo'],[2.3,2.3,0,'bulb']])spots.forEach(([x,y])=>{const c=document.createElementNS('http://www.w3.org/2000/svg','ellipse');c.setAttribute('cx',x.toFixed(1));c.setAttribute('cy',(y+down).toFixed(1));c.setAttribute('rx',rx);c.setAttribute('ry',ry);c.setAttribute('class',name);g.append(c)})
- const lit=!!lamp&&lamp.on===true, now=lit?shows(lamp):{colors:[]}, key=JSON.stringify([lit,now,lamp&&lamp.flip])
+ const spots=place(lamp&&lamp.bulbs), slim=Math.min(1,37/spots.length)
+ if(g.childElementCount!==spots.length*3){g.replaceChildren();delete g.dataset.key;for(const [rx,ry,down,name] of [[7*Math.max(.6,slim),13,9,'wash'],[5*Math.max(.7,slim),5*Math.max(.7,slim),0,'halo'],[2.3*Math.max(.72,slim),2.3*Math.max(.72,slim),0,'bulb']])spots.forEach(([x,y])=>{const c=document.createElementNS('http://www.w3.org/2000/svg','ellipse');c.setAttribute('cx',x.toFixed(1));c.setAttribute('cy',(y+down).toFixed(1));c.setAttribute('rx',rx);c.setAttribute('ry',ry);c.setAttribute('class',name);g.append(c)})}
+ const lit=!!lamp&&lamp.on===true, now=lit?shows(lamp):{colors:[]}, key=JSON.stringify([lit,now,lamp&&lamp.flip,spots.length])
  g.classList.toggle('lit',lit)
  g.style.setProperty('--level',(.45+.55*(lit&&lamp.look&&lamp.look.bright||100)/100).toFixed(2))
  if(g.dataset.key===key)return

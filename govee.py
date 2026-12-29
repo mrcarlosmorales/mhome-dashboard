@@ -147,7 +147,7 @@ class Govee:
     def list(self):
         with self.lock:
             return [{"name":l["name"],"on":self.states.get(l["name"]),"via":"govee","can":l["can"],"look":dict(self.looks.get(l["name"]) or {}),
-                     "roof":bool(self.top) and l["at"]["device"]==self.top,"effect":self.mind(l).get("effect"),"flip":bool(self.mind(l).get("flip"))}
+                     "roof":bool(self.top) and l["at"]["device"]==self.top,"effect":self.mind(l).get("effect"),"flip":bool(self.mind(l).get("flip")),"bulbs":self.mind(l).get("bulbs")}
                     for l in self.lights or []]
 
     def mind(self, light): return (self.kept or {}).get(light["at"]["device"]) or {}
@@ -287,7 +287,8 @@ class Govee:
         if not light: return None
         groups, missing = self.groups(light,fresh)
         more = light["more"]
-        return {"can":light["can"],"sections":more["sections"] and {"count":more["sections"]["count"],"levels":more["sections"]["levels"]},
+        part = more["sections"]
+        return {"can":light["can"],"sections":part and {"count":self.usable(light),"all":self.mind(light).get("parts") or part["count"],"reach":part["count"],"told":"parts" in self.mind(light),"levels":part["levels"]},
                 "music":more["music"] and {"names":[n for n,_ in more["music"]["modes"]],"range":more["music"]["range"],"auto":more["music"]["auto"]},
                 "toggles":[{"name":t,"says":TOGGLES[t],"on":self.flags.get(name,{}).get(t)} for t in more["toggles"]],
                 "groups":[{"id":g,"names":[n for n,_,_ in rows]} for g,rows in groups.items() if rows],"missing":missing}
@@ -310,6 +311,24 @@ class Govee:
         with self.lock: self.scenes[name] = (now,found,missing)
         return found, missing
 
+    def usable(self, light):
+        """How many sections can be set one by one. Govee's service reports 15 for roof lights of any length, so the real number comes from the page."""
+        most = light["more"]["sections"]["count"]
+        return min(most,self.mind(light).get("parts") or most)
+
+    def size(self, name, bulbs, parts):
+        """Keep how many bulbs and sections the light really has."""
+        light = self.pick(name)
+        if not light or not light["more"]["sections"]: return "changed"
+        if type(bulbs) is not int or type(parts) is not int or not 2<=parts<=100 or not parts<=bulbs<=1000: return "size"
+        with self.lock:
+            mind = self.kept.setdefault(light["at"]["device"],{})
+            if mind.get("parts")!=parts and (mind.get("effect") or {}).get("kind")=="sections":
+                for k in ("effect","at","base"): mind.pop(k,None)
+            mind.update(bulbs=bulbs,parts=parts)
+            self.write()
+        return None
+
     def plan(self, light, want):
         """Turn what the page asked for into commands and what to remember. None if it doesn't fit this light."""
         can, more, kind = light["can"], light["more"], want.get("kind")
@@ -321,14 +340,17 @@ class Govee:
             shows[kind] = want[kind]
         elif kind=="sections":
             part, colors, levels = more["sections"], want.get("colors"), want.get("levels")
-            if not part or not isinstance(colors,list) or len(colors)!=part["count"] or not all(whole(c,(0,0xffffff)) for c in colors): return None
+            if not part or not isinstance(colors,list) or len(colors)!=self.usable(light) or not all(whole(c,(0,0xffffff)) for c in colors): return None
             if levels is not None and (not part["levels"] or not isinstance(levels,list) or len(levels)!=len(colors) or not all(whole(v,part["levels"]) for v in levels)): return None
             for instance,field,values in ((PARTS[0],"rgb",colors),(PARTS[1],"brightness",levels or [])):
                 for value in dict.fromkeys(values):
                     where = [i for i,v in enumerate(values) if v==value]
                     for i in range(0,len(where),part["most"]): commands.append((instance,{"segment":where[i:i+part["most"]],field:value}))
-            effect = {"kind":kind,"colors":colors}
-            if levels: effect["levels"] = levels
+            # Sections past the ones Govee's service can reach get the first color, by coloring the whole light first.
+            rest = max(0,(self.mind(light).get("parts") or 0)-len(colors))
+            if rest and can.get("color"): commands.insert(0,(EXTRAS["color"],colors[0]))
+            effect = {"kind":kind,"colors":colors+[colors[0]]*rest}
+            if levels: effect["levels"] = levels+[part["levels"][1]]*rest
         elif kind=="effect":
             rows, i = self.groups(light)[0].get(want.get("group")) if isinstance(want.get("group"),str) else None, want.get("index")
             if not rows or type(i) is not int or not 0<=i<len(rows) or rows[i][0]!=want.get("name"): return None
@@ -371,7 +393,7 @@ class Govee:
         """Govee can't say which sections or scene are showing, so keep what was last set here."""
         device = light["at"]["device"]
         old = self.kept.get(device) or {}
-        new = {"flip":True} if old.get("flip") else {}
+        new = {k:old[k] for k in ("flip","bulbs","parts") if k in old}
         if effect: new.update(effect=effect,at=time.time())
         self.kept[device] = new
         self.next = min(self.next,time.monotonic()+11)
