@@ -22,6 +22,9 @@ TOGGLES = {"gradientToggle":"Blend between sections","dreamViewToggle":"DreamVie
            "pillarLightToggle":"Pillar light","baseLightToggle":"Base light"}
 WIDEST = {"color":(0,0xffffff),"kelvin":(1000,12000),"bright":(0,100)}
 MOST = 10
+# Lights whose every spot can be colored over the home Wi-Fi, which only the iPhone and iPad app can do.
+SPOTS = {"H6176":60}
+MOVES = ("slide","back","bounce","fill","wipe")
 
 class Problem(Exception):
     def __init__(self, code): self.code = code
@@ -147,7 +150,7 @@ class Govee:
     def list(self):
         with self.lock:
             return [{"name":l["name"],"on":self.states.get(l["name"]),"via":"govee","can":l["can"],"look":dict(self.looks.get(l["name"]) or {}),
-                     "roof":bool(self.top) and l["at"]["device"]==self.top,"effect":self.mind(l).get("effect"),"flip":bool(self.mind(l).get("flip")),"bulbs":self.mind(l).get("bulbs")}
+                     "roof":bool(self.top) and l["at"]["device"]==self.top,"effect":self.mind(l).get("effect"),"flip":bool(self.mind(l).get("flip")),"bulbs":SPOTS.get(l["at"]["sku"]) or self.mind(l).get("bulbs")}
                     for l in self.lights or []]
 
     def mind(self, light): return (self.kept or {}).get(light["at"]["device"]) or {}
@@ -288,7 +291,7 @@ class Govee:
         groups, missing = self.groups(light,fresh)
         more = light["more"]
         part = more["sections"]
-        return {"can":light["can"],"sections":part and {"count":self.usable(light),"all":self.mind(light).get("parts") or part["count"],"reach":part["count"],"told":"parts" in self.mind(light),"levels":part["levels"]},
+        return {"can":light["can"],"spots":SPOTS.get(light["at"]["sku"]),"sections":part and {"count":self.usable(light),"all":self.parts(light) or part["count"],"reach":part["count"],"told":self.parts(light) is not None,"levels":part["levels"]},
                 "music":more["music"] and {"names":[n for n,_ in more["music"]["modes"]],"range":more["music"]["range"],"auto":more["music"]["auto"]},
                 "toggles":[{"name":t,"says":TOGGLES[t],"on":self.flags.get(name,{}).get(t)} for t in more["toggles"]],
                 "groups":[{"id":g,"names":[n for n,_,_ in rows]} for g,rows in groups.items() if rows],"missing":missing}
@@ -314,7 +317,28 @@ class Govee:
     def usable(self, light):
         """How many sections can be set one by one. Govee's service reports 15 for roof lights of any length, so the real number comes from the page."""
         most = light["more"]["sections"]["count"]
-        return min(most,self.mind(light).get("parts") or most)
+        return min(most,self.parts(light) or most)
+
+    def parts(self, light):
+        """How many sections someone said the light has. Not used for lights whose real count is known."""
+        return None if light["at"]["sku"] in SPOTS else self.mind(light).get("parts")
+
+    def shown(self, name, want):
+        """Remember a look that the app sent to the light itself. Nothing is sent from here. Returns why it couldn't, or None."""
+        light, whole = self.pick(name), lambda v,low,high: type(v) is int and low<=v<=high
+        spots = light and SPOTS.get(light["at"]["sku"])
+        colors, kind = (want.get("colors"),want.get("kind")) if spots and isinstance(want,dict) else (None,None)
+        if not isinstance(colors,list) or not all(whole(c,0,0xffffff) for c in colors): return "changed"
+        if "bright" in want and not whole(want["bright"],1,100): return "changed"
+        if kind=="spots" and len(colors)==spots: effect = {"kind":kind,"colors":colors}
+        elif kind=="moving" and 1<=len(colors)<=11 and want.get("move") in MOVES and whole(want.get("speed"),1,10):
+            effect = {"kind":kind,"colors":colors,"move":want["move"],"speed":want["speed"]}
+        else: return "changed"
+        with self.lock:
+            self.hold(name,"on",True)
+            if "bright" in want: self.hold(name,"bright",want["bright"])
+            self.remember(light,effect)
+        return None
 
     def size(self, name, bulbs, parts):
         """Keep how many bulbs and sections the light really has."""
@@ -347,7 +371,7 @@ class Govee:
                     where = [i for i,v in enumerate(values) if v==value]
                     for i in range(0,len(where),part["most"]): commands.append((instance,{"segment":where[i:i+part["most"]],field:value}))
             # Sections past the ones Govee's service can reach get the first color, by coloring the whole light first.
-            rest = max(0,(self.mind(light).get("parts") or 0)-len(colors))
+            rest = max(0,(self.parts(light) or 0)-len(colors))
             if rest and can.get("color"): commands.insert(0,(EXTRAS["color"],colors[0]))
             effect = {"kind":kind,"colors":colors+[colors[0]]*rest}
             if levels: effect["levels"] = levels+[part["levels"][1]]*rest

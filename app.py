@@ -161,7 +161,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.7.1"
+VERSION = "1.8.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -1000,13 +1000,14 @@ def govee_page(ask):
         if not more: why="changed"
     elif step=="power" and type(ask.get("on")) is bool: why=govee_lights.switch(name,ask["on"])
     elif step=="apply": why=govee_lights.apply(name,ask.get("look"))
+    elif step=="shown": why=govee_lights.shown(name,ask.get("look"))
     elif step=="toggle": why=govee_lights.toggle(name,ask.get("toggle"),ask.get("on"))
     elif step=="flip": why=govee_lights.flip(name,ask.get("on"))
     elif step=="size":
         why=govee_lights.size(name,ask.get("bulbs"),ask.get("sections"))
         more=None if why else govee_lights.options(name)
     elif step!="look": why="failed"
-    if step in ("power","apply","flip","size") and why in (None,"partly"): announce()
+    if step in ("power","apply","flip","size","shown") and why in (None,"partly"): announce()
     light=next((l for l in govee_lights.list() if l["name"]==name),None)
     return {"ok":not why,"why":why,"state":state.get("state"),"light":light,"options":more}
 

@@ -37,19 +37,31 @@ const party=['#ff1a1a','#ff9d00','#ffe600','#19e34b','#00b7ff','#8a3dff']
 function shows(lamp){
  const e=lamp&&lamp.effect, look=lamp&&lamp.look||{}
  if(e&&e.kind==='sections')return {colors:e.colors.map(hex),levels:e.levels}
+ if(e&&e.kind==='spots')return {colors:e.colors.map(hex)}
+ if(e&&e.kind==='moving')return {colors:e.colors.map(hex),moving:true,move:e.move,speed:e.speed}
  if(e&&e.kind==='music')return {colors:e.auto?party:[hex(e.color)],moving:true,guess:true}
  if(e&&e.kind==='effect'){const g=guesses.find(([word])=>word.test(e.name.toLowerCase()));return {colors:g&&g[1]?g[1].split(' ').map(c=>'#'+c):party,moving:true,guess:true}}
  return {colors:look.kelvin?[tone(look.kelvin)]:look.color?[hex(look.color)]:[]}
 }
+const moves={slide:'Slide',back:'Slide back',bounce:'Bounce',fill:'Fill and empty',wipe:'Wipe'}
 const hue=lamp=>{const c=shows(lamp).colors;return c.find(x=>x!=='#000000')||''}
 const strip=lamp=>{const c=shows(lamp).colors;return c.length>1?'linear-gradient(90deg,'+c.map((x,i)=>x+' '+(100*i/c.length)+'% '+(100*(i+1)/c.length)+'%').join(',')+')':c[0]||''}
-const says=lamp=>{const e=lamp.effect;return !e?'':e.kind==='sections'?(new Set(e.colors).size>1?new Set(e.colors).size+' colors':''):e.kind==='music'?'Music: '+e.name:e.name}
+const says=lamp=>{const e=lamp.effect;return !e?'':e.kind==='moving'?moves[e.move]:e.kind==='sections'||e.kind==='spots'?(new Set(e.colors).size>1?new Set(e.colors).size+' colors':''):e.kind==='music'?'Music: '+e.name:e.name}
 // Just under the overhang: the left peak, the stretch over the front door, then the right peak.
 const runs=[[207,199,290,143.5],[290,143.5,373,199],[385,185,446,185],[458,192.5,523,151.5],[523,151.5,588,192.5]], long=runs.map(([a,b,c,d])=>Math.hypot(c-a,d-b)), whole=long.reduce((a,b)=>a+b)
 // The real number of bulbs, evenly spaced. Past 80 they would run together, so 80 stand in for them.
 function place(bulbs){
  const n=Math.max(12,Math.min(80,bulbs||37))
  return Array.from({length:n},(_,i)=>{let at=whole*(i+.5)/n, k=0;while(k<runs.length-1&&at>long[k])at-=long[k++];const [a,b,c,d]=runs[k], t=at/long[k];return [a+(c-a)*t,b+(d-b)*t]})
+}
+// Which color a moving light shows at one step, or -1 while it's dark.
+function spot(at,step,n,size,move){
+ const wrap=v=>((v%size)+size)%size
+ if(move==='slide')return wrap(at-step)
+ if(move==='bounce'){const t=step%(2*n);return wrap(at-(t<n?t:2*n-t))}
+ if(move==='fill'){const t=step%(2*n);return t<n?(at<t?-1:wrap(at-t)):(at<=t-n?wrap(at-t):-1)}
+ if(move==='wipe')return at<=step%(n+1)?wrap(at):-1
+ return wrap(at+step)
 }
 const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 function fill(svg){svg.classList.add('house');svg.innerHTML=art}
@@ -67,11 +79,11 @@ function light(svg,lamp){
  const n=spots.length, c=now.colors.length?now.colors:['#fff1de'], cells=[...g.children]
  const paint=step=>{for(let i=0;i<n;i++){
  // Sections stretch along the whole roof. A moving effect repeats its colors from bulb to bulb.
- const at=lamp.flip?n-1-i:i, k=now.moving?(at+step)%c.length:Math.min(c.length-1,Math.floor(at*c.length/n)), dark=c[k]==='#000000', level=now.levels?.3+.7*now.levels[k]/100:1
+ const at=lamp.flip?n-1-i:i, k=now.moving?spot(at,step,n,c.length,now.move):Math.min(c.length-1,Math.floor(at*c.length/n)), dark=k<0||c[k]==='#000000', level=now.levels?.3+.7*now.levels[k]/100:1
  for(let j=0;j<3;j++){const b=cells[i+j*n];b.style.setProperty('--c',dark?'#26303a':c[k]);b.style.display=dark&&j<2?'none':'';b.style.opacity=now.levels&&!dark?(j===0?.2:j===1?.45:1)*level:''}
  }}
  paint(0)
- if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},900)}
+ if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},now.speed?1000/(now.speed*.55):900)}
 }
-return {fill,light,hue,strip,says,shows,hex,tone}
+return {fill,light,hue,strip,says,shows,hex,tone,moves}
 })()
