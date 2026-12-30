@@ -25,13 +25,13 @@ details.time{margin-top:8px}details.time summary{display:inline-flex;align-items
 <div id="tiles"></div>
 <p class="note" id="when"></p>
 <p class="note">Fans update while the MHome app is open on your home Wi-Fi. This is what Bond last sent to each fan, so it can be wrong if someone uses the fan’s own remote.</p>
-<p class="note" id="how" hidden>The buttons work at home and away. They need the Bond app and the “MHome Fan” shortcut on this device, which may show for a moment when you tap. Away from home, the reading here doesn’t change until MHome is next open on your home Wi-Fi.</p>
+<p class="note" id="how" hidden>At home, the buttons work right here once your Bond code is saved in MHome on this device. Everywhere else they use the Bond app and the “MHome Fan” shortcut, which shows for a moment when you tap. Away from home, the reading here doesn’t change until MHome is next open on your home Wi-Fi.</p>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
 // Only the iPhone and iPad app can press fan buttons. It asks the Bond app, so this works away from home.
 const remote=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.fan
-const said=new Map, timers=new Set;let pressing=false
+const said=new Map, timers=new Set, fixes=new Set, fixable=!!(window.mhomeApp&&window.mhomeApp.fixesFans);let pressing=false, touched=0
 let timer, run=0, fails=0, last=null
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.top>=f.speed?' of '+f.top:''):'On':f.on===false?'Off':'Unknown'
@@ -40,12 +40,28 @@ function theme(){const h=new Date().getHours();document.documentElement.classLis
 if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
 function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
 const clock=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
-const answers={canceled:'Canceled. Nothing was sent.',failed:'That didn’t go through. Check that the “MHome Fan” shortcut is set up on this device, and that this fan has that button in the Bond app.',missing:'Couldn’t open the Shortcuts app on this device.',busy:'Still sending the last one. Try again in a moment.',unsure:'Shortcuts didn’t confirm that. Check the fan, and check that the “MHome Fan” shortcut is set up on this device.'}
+const answers={canceled:'Canceled. Nothing was sent.',failed:'That didn’t go through. Check that the “MHome Fan” shortcut is set up on this device, and that this fan has that button in the Bond app.',missing:'Couldn’t open the Shortcuts app on this device.',busy:'Still sending the last one. Try again in a moment.',unsure:'That wasn’t confirmed. Check the fan before you tap again. Away from home, this needs the “MHome Fan” shortcut on this device.',away:'This works only on your home Wi-Fi, with your Bond code saved in MHome on this device.'}
+// The app answers with a word, and at home also with a fresh reading of that fan.
+async function ask(body){
+ let reply='failed'
+ try{reply=await remote.postMessage(body)}catch(e){}
+ if(typeof reply==='string')return reply
+ const at=last&&reply.fan?last.list.findIndex(x=>x.name===body.fan):-1
+ if(at>=0){touched=Date.now();last={list:last.list.map((x,i)=>i===at?reply.fan:x),seen:touched/1000}}
+ return reply.answer
+}
+async function fix(f,part,on){
+ if(pressing)return
+ pressing=true;said.set(f.name,{text:'Correcting…'});draw()
+ const answer=await ask({fan:f.name,fix:part,on})
+ pressing=false;if(answer==='fixed')fixes.delete(f.name)
+ said.set(f.name,answer==='fixed'?{text:'Corrected in Bond. Nothing was sent to the fan.',at:Date.now()/1000}:{text:answer==='failed'?'Bond didn’t accept that. Try again in a moment.':answers[answer]||answers.unsure,bad:true})
+ draw()
+}
 async function press(f,button){
  if(pressing)return
  pressing=true;said.set(f.name,{text:'Sending '+button+'…'});draw()
- let answer='unsure'
- try{answer=await remote.postMessage({fan:f.name,button})}catch(e){answer='failed'}
+ const answer=await ask({fan:f.name,button})
  pressing=false
  said.set(f.name,answer==='sent'?{text:button+' sent to Bond at '+clock(Date.now())+'.',at:Date.now()/1000}:{text:answers[answer]||answers.unsure,bad:answer!=='canceled'})
  draw()
@@ -63,6 +79,14 @@ function keys(f){
  time.ontoggle=()=>{time.open?timers.add(f.name):timers.delete(f.name)}
  for(const h of [1,2,4,8])if(has(h+' Hour'))row.append(key(h+(h===1?' hour':' hours'),h+' Hour','turn off after '+h+(h===1?' hour':' hours')))
  box.append(...[main,speeds].filter(x=>x.children.length),...(row.children.length?[time]:[]))
+ // Bond only counts what it sends, so a press the fan missed, or its own remote, leaves this wrong.
+ const wrong=[['power','Fan',f.on],['light','Light',f.light]].filter(x=>typeof x[2]==='boolean')
+ if(fixable&&wrong.length){
+ const more=make('details',undefined,'time'), set=make('div',undefined,'press');more.open=fixes.has(f.name);more.append(make('summary','Status wrong?'),set)
+ more.ontoggle=()=>{more.open?fixes.add(f.name):fixes.delete(f.name)}
+ for(const [part,name,on] of wrong){const text=name+' is really '+(on?'off':'on'), b=make('button',text);b.type='button';b.disabled=pressing;b.dataset.key=f.name+'|'+part;b.setAttribute('aria-label',f.name+', '+text);b.onclick=()=>fix(f,part,!on);set.append(b)}
+ box.append(more)
+ }
  const s=said.get(f.name);if(s){const p=make('p',s.text,'said'+(s.bad?' bad':''));p.setAttribute('role','status');box.append(p)}
  return box
 }
@@ -92,7 +116,7 @@ async function load(){
  status=res.status;if(res.ok)next=await res.json()
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
- if(next){fails=0;last=next.fans;for(const [n,s] of said)if(s.at&&last&&last.seen>s.at+15)said.delete(n);warn('');draw();timer=setTimeout(load,30000);return}
+ if(next){fails=0;if(!(Date.now()-touched<20000&&next.fans&&next.fans.seen<touched/1000))last=next.fans;for(const [n,s] of said)if(s.at&&last&&last.seen>s.at+15)said.delete(n);warn('');draw();timer=setTimeout(load,30000);return}
  if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(last)draw()
  if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
