@@ -21,7 +21,6 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 .bill{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}.bill small{color:var(--soft)}.bill b{font-size:23px}.bill .bar{margin-top:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.use{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0;border-top:1px solid var(--grid)}.use span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.use b{font-variant-numeric:tabular-nums}.bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--grid)}.bar i{display:block;height:6px;min-width:3px;border-radius:3px;background:var(--down)}
 #ranges{flex-wrap:wrap}
 @media(max-width:900px){#tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){body{padding:12px 14px 30px}#tiles{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr;gap:0}button{padding:0 14px}}
-#sensors{display:flex;gap:8px;margin:14px 0 0;overflow-x:auto;padding:3px}#sensors button{flex:none;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile b{overflow-wrap:anywhere}.tile span{display:block;color:var(--soft);font-size:14px}.tile.low b:after{content:" · replace soon";font-size:14px}.tile.low{background:#b3261e;color:#fff}.tile.low small,.tile.low span{color:#fff}
 @media(max-width:640px){#ranges{gap:6px}#ranges button{padding:0 11px}}
 .band{width:18px;height:11px;opacity:.25}
@@ -29,7 +28,6 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">Temperatures</h1></header>
 <div id="alert" role="alert" hidden></div>
-<div id="sensors" role="group" aria-label="Sensor" hidden></div>
 <div id="tiles"></div>
 <div id="ranges" role="group" aria-label="Period"></div>
 <div id="charts">
@@ -42,7 +40,8 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
 const spans={day:['24 hours','Last 24 hours'],week:['7 days','Last 7 days'],month:['30 days','Last 30 days'],year:['1 year','Last 12 months']}
-let range='day', sensor=location.hash.slice(1), data=null, timer, run=0, fails=0
+const sensor=location.hash.slice(1)
+let range='day', data=null, timer, run=0, fails=0
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const num=v=>Number.isFinite(v)
 const heat=v=>v.toFixed(1)+'°F'
@@ -58,19 +57,9 @@ const list=()=>data&&data.live&&data.live.list||[]
 const chosen=()=>list().find(s=>s.id===sensor)
 const when=(t,full)=>new Date(t).toLocaleString('en-US',data.range==='year'?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:data.range==='day'&&!full?{hour:'numeric',minute:'2-digit'}:{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 const moment=t=>new Date(t).toLocaleString('en-US',{...(new Date(t).toDateString()===new Date().toDateString()?{}:{month:'short',day:'numeric'}),hour:'numeric',minute:'2-digit'})
-// The answer may be for the sensor or period shown a moment ago.
+// The answer may be for the period shown a moment ago.
 const past=()=>data&&data.sensor===sensor&&data.range===range&&data.history||{state:'loading'}
 const points=()=>past().state==='ok'?past().points.map(p=>({t:p[0]*1000,mean:p[1],min:p[2],max:p[3],damp:p[4]})):[]
-let inView=''
-function pick(){
- const all=list(), box=el('sensors'), x=box.scrollLeft, held=document.activeElement&&document.activeElement.dataset.sensor
- el('sensors').hidden=all.length<2
- el('sensors').replaceChildren(...all.filter(s=>s.id).map(s=>{const b=make('button',s.name);b.dataset.sensor=s.id;b.setAttribute('aria-pressed',s.id===sensor);b.onclick=()=>{sensor=s.id;try{history.replaceState(null,'','#'+s.id)}catch(e){}el('charts').classList.add('dim');pick();tiles();load()};return b}))
- if(held){const b=[...box.children].find(x=>x.dataset.sensor===held);if(b)b.focus({preventScroll:true})}
- box.scrollLeft=x
- const now=[...box.children].find(b=>b.dataset.sensor===sensor)
- if(now&&inView!==sensor){inView=sensor;box.scrollLeft=now.offsetLeft-box.offsetLeft-(box.clientWidth-now.offsetWidth)/2}
-}
 function tiles(){
  const s=chosen(), h=past(), items=[]
  el('title').textContent=s?s.name:'Temperatures'
@@ -142,7 +131,7 @@ function table(){
 }
 function draw(){
  if(!data)return
- const rows=points(), h=past();pick();tiles()
+ const rows=points(), h=past();tiles()
  const none=!chosen();el('ranges').hidden=el('charts').hidden=el('tablebox').hidden=none
  if(none)return
  chart('warm',rows,'mean',true,heat,'Temperature')
@@ -165,12 +154,10 @@ async function load(){
  if(id!==run)return
  if(next){
  data=next;fails=0;el('charts').classList.remove('dim')
- // Opened without a sensor, or that one is gone.
- if(!chosen()&&list().some(s=>s.id)){sensor=list().find(s=>s.id).id;return load()}
- warn(data.live.old?'Mocreo isn’t answering right now. Showing the last reading.':data.live.state==='ok'&&!list().length?'No temperature sensors found.':problems[data.live.state]||'');draw()
+ warn(data.live.old?'Mocreo isn’t answering right now. Showing the last reading.':data.live.state==='ok'&&!chosen()?'This sensor isn’t available. Go back Home and choose it again.':problems[data.live.state]||'');draw()
  timer=setTimeout(load,data.live.state==='loading'||past().state==='loading'?4000:60000);return
  }
- if(status===401){data=null;el('ranges').hidden=el('charts').hidden=el('tablebox').hidden=el('sensors').hidden=true;for(const n of ['tiles','sensors','warm','damp','rows'])el(n).replaceChildren();warn('Your access has ended. Go back Home to log in again.');return}
+ if(status===401){data=null;el('ranges').hidden=el('charts').hidden=el('tablebox').hidden=true;for(const n of ['tiles','warm','damp','rows'])el(n).replaceChildren();warn('Your access has ended. Go back Home to log in again.');return}
  el('charts').classList.toggle('dim',!!data)
  if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)
