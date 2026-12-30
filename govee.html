@@ -16,7 +16,7 @@ button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}#po
 #layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}#left{position:sticky;top:12px}#look{padding:0;overflow:hidden}
 #scene{background:linear-gradient(#16263d,#3a4468);overflow:hidden}#art{display:block;width:100%}#bar{height:74px;margin:44px 24px;border-radius:14px;background:#26303a}
 #scene{position:relative}#caption{padding:10px 16px 12px}#caption b{display:block}#caption .note{margin:2px 0 0}
-#power{position:absolute;top:12px;right:12px;width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center;border:0;background:#26303ae0;color:#fff}#power svg{width:26px;height:26px}#swap{position:absolute;left:10px;bottom:10px;min-height:44px;font-size:13px;background:#0b1825b8;border-color:#ffffff40;color:#fff}
+#power{position:absolute;top:12px;right:12px;width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center;border:0;background:#26303ae0;color:#fff}#power svg{width:26px;height:26px}#tag{position:absolute;left:12px;top:12px;padding:5px 12px;border-radius:14px;background:#ffdc70;color:#2a2205;font-size:14px;font-weight:700}#swap{position:absolute;left:10px;bottom:10px;min-height:44px;font-size:13px;background:#0b1825b8;border-color:#ffffff40;color:#fff}
 .sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin-top:8px}.sizes label{font-size:14px;color:var(--soft)}.sizes input{display:block;font:inherit;width:100%;min-height:44px;margin-top:4px;padding:8px 12px;border-radius:12px;border:1px solid var(--grid);background:var(--fill);color:var(--ink)}
 #tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;margin-bottom:12px}#tabs button{background:none;border:0;padding:0;min-height:0;border-radius:18px;font-size:13px;font-weight:500}#tabs i{display:grid;place-items:center;height:64px;border-radius:18px;background:var(--card);border:1px solid var(--grid);margin-bottom:6px}#tabs svg{width:28px;height:28px}#tabs [aria-pressed=true]{color:var(--accent);font-weight:700}#tabs [aria-pressed=true] i{background:#12685d;border-color:#12685d;color:#fff}
 svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -30,7 +30,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-l
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button i{display:inline-block;width:44px;height:14px;border-radius:7px;margin-right:9px;vertical-align:-2px;border:1px solid #0003}
 #mine{display:flex;flex-wrap:wrap;gap:8px}#mine label{width:46px;height:46px;border-radius:12px;border:2px solid var(--grid);position:relative;overflow:hidden;background:var(--c)}#mine button{min-width:46px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;border-radius:99px;margin:6px 0 0;background:var(--fill);border:1px solid var(--grid)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #9aa;box-shadow:0 1px 5px #0006}#white{background:linear-gradient(90deg,#ffb35c,#fff4e5 55%,#cfe1ff)}
-.line{display:flex;justify-content:space-between;gap:12px;font-weight:600}.line span{color:var(--soft)}
+.samples{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}.samples button{border-radius:16px;padding:7px 7px 9px;font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:stretch}.samples i{height:30px;border-radius:10px;margin-bottom:7px;border:1px solid #0003;background:#26303a}.samples .guess{border:2px dashed var(--soft)}.samples .unknown{background:repeating-linear-gradient(45deg,var(--grid) 0 6px,transparent 6px 12px)}.nudge{display:flex;align-items:center;gap:12px;margin-top:6px}.nudge input{flex:1;min-width:0;margin:0}.nudge button{width:48px;padding:0;font-size:24px;line-height:1}.line{display:flex;justify-content:space-between;gap:12px;font-weight:600}.line span{color:var(--soft)}
 #find{font:inherit;width:100%;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--grid);background:var(--fill);color:var(--ink)}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
 #go{position:fixed;left:0;right:0;bottom:0;padding:12px 22px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--grid);display:flex;gap:10px;align-items:center;justify-content:flex-end;z-index:2}#go p{flex:1;margin:0;font-size:14px;color:var(--soft)}#apply{background:#12685d;border-color:#12685d;color:#fff;padding:0 26px}
@@ -42,13 +42,13 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px
 <header><a id="back" href="./">‹ Home</a><h1 id="name">Light</h1></header>
 <div id="alert" role="alert" hidden></div>
 <div id="layout" hidden>
-<div id="left"><div class="card" id="look"><div id="scene" class="night"><svg id="art" viewBox="40 60 660 230" aria-hidden="true"></svg><div id="bar" hidden></div><button id="power" type="button" aria-label="Power"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg></button><button id="swap" type="button"></button></div><div id="caption" aria-live="polite"><b></b><p class="note"></p></div></div>
+<div id="left"><div class="card" id="look"><div id="scene" class="night"><svg id="art" viewBox="40 60 660 230" aria-hidden="true"></svg><div id="bar" hidden></div><button id="power" type="button" aria-label="Power"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg></button><span id="tag" hidden>Preview</span><button id="swap" type="button"></button></div><div id="caption" aria-live="polite"><b></b><p class="note"></p></div></div>
 <div id="brightbox"><div class="pill"><i></i><span id="brightnow"></span><input id="bright" type="range" aria-label="Brightness"></div></div></div>
 <div>
 <div id="tabs" role="group" aria-label="Kind of look"></div>
 <div class="card" id="panel"></div>
 </div></div>
-<div id="go" hidden><p id="status" role="status"></p><button id="undo" type="button">Cancel</button><button id="apply" type="button">Apply to lights</button></div>
+<div id="go" hidden><p id="status" role="status"></p><button id="undo" type="button">Restore</button><button id="apply" type="button">Apply</button></div>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
@@ -61,6 +61,8 @@ let lamp=null, can=null, draft={}, tab='', busy=false, timer, fails=0, say='', f
 let ink={fill:0xff0000,fillLevel:100,back:0,backLevel:100}, tool='draw', open='', cells=null, past=[], next=[], move='still', speed=4
 // Whether the app can reach these lights over the home Wi-Fi: '' while looking, then 'ok' or why not.
 let near=''
+// Counts changes sent, so a reading that began before one can't put the old look back.
+let sent=0
 const colors=[['Red',0xff0000],['Orange',0xff6a00],['Yellow',0xffd000],['Green',0x00ff00],['Teal',0x00ffb0],['Light blue',0x00b7ff],['Blue',0x0000ff],['Purple',0x8000ff],['Magenta',0xff00ff],['Pink',0xff4f9a],['White',0xffffff]]
 const sets=[['Christmas',[0xff0000,0x00c832]],['Candy cane',[0xff0000,0xffffff]],['4th of July',[0xff0000,0xffffff,0x0022ff]],['Halloween',[0xff6a00,0x7a00ff]],['Valentine',[0xff0033,0xff6fa8]],['St. Patrick',[0x00c832,0xffffff]],['Easter',[0xff8ac8,0xfff08a,0x8ae0ff,0xb8f28a]],['Autumn',[0xff6a00,0xffb000,0xc02000]],['Ocean',[0x0044ff,0x00b7ff,0x00ffd5]],['Rainbow',[0xff0000,0xff6a00,0xffd000,0x00ff00,0x00b7ff,0x0000ff,0x8000ff]]]
 const patterns=[['turns','One by one'],['pairs','In pairs'],['blocks','Big blocks'],['blend','Fade across']]
@@ -81,7 +83,7 @@ async function post(step,more={}){
  return {status:res.status,data:res.ok?await res.json():null}
  }catch(e){return {status:0,data:null}}finally{clearTimeout(limit)}
 }
-const problems={changed:'This light changed. Go back Home and open it again.',offline:'This light is offline.',busy:'Too many changes. Wait a minute, then try again.',partly:'Only part of the change got through. Tap Apply again.',failed:'Couldn’t change the lights. Try again.',away:'Couldn’t reach the lights on your home Wi-Fi. Check that this device is on it, that Local Network is on for MHome in the iPhone’s Settings, and that LAN Control is on in the Govee app.',several:'More than one light like this is on your Wi-Fi, so MHome can’t tell which to change.',size:'Check the numbers. There must be at least 2 sections, and at least as many bulbs as sections.',connect:'Govee isn’t connected. The owner can connect it in Settings.'}
+const problems={changed:'This light changed. Go back Home and open it again.',offline:'This light is offline.',busy:'Too many changes. Wait a minute, then try again.',unsaved:'The lights changed, but MHome couldn’t save what they show. Tap Apply again.',partly:'Only part of the change got through. Tap Apply again.',failed:'Couldn’t change the lights. Try again.',away:'Couldn’t reach the lights on your home Wi-Fi. Check that this device is on it, that Local Network is on for MHome in the iPhone’s Settings, and that LAN Control is on in the Govee app.',several:'More than one light like this is on your Wi-Fi, so MHome can’t tell which to change.',size:'Check the numbers. There must be at least 2 sections, and at least as many bulbs as sections.',connect:'Govee isn’t connected. The owner can connect it in Settings.'}
 // How a list of colors is laid along the sections.
 function lay(list,how,n){
  const mix=(a,b,t)=>[16,8,0].reduce((v,s)=>v|Math.round((a>>s&255)+((b>>s&255)-(a>>s&255))*t)<<s,0)
@@ -106,12 +108,23 @@ function preview(){
  else if(draft.kind)effect=draft
  return {...lamp,on:lamp.on===true||dirty(),look,effect}
 }
-const dirty=()=>draft.kind!==undefined||draft.bright!==undefined
+// Whether the choices differ from what the lights show. Picking what is already on isn't a change.
+function dirty(){
+ if(draft.bright!==undefined&&draft.bright!==lamp.look.bright)return true
+ if(!draft.kind)return false
+ if(lamp.on!==true)return true
+ const e=lamp.effect
+ if(draft.kind==='color'||draft.kind==='kelvin')return !!e||lamp.look[draft.kind]!==draft[draft.kind]
+ if(!e||e.kind!==draft.kind)return true
+ if(draft.kind==='sections')return draft.colors.some((c,i)=>c!==e.colors[i])
+ return ({spots:['colors'],moving:['colors','move','speed'],effect:['group','name'],music:['name','sensitivity','auto','color']}[draft.kind]||[]).some(k=>JSON.stringify(draft[k])!==JSON.stringify(e[k]))
+}
 function choose(change){
  const bright=change.bright!==undefined?change.bright:draft.bright
  draft=change.kind?{...change}:{...draft,...change}
  if(bright!==undefined)draft.bright=bright;else delete draft.bright
  if(change.kind&&!['sections','spots','moving'].includes(change.kind))cells=null
+ if(!dirty())draft={}
  say='';drawPanel();drawLook()
 }
 // Move the preview along while a slider or color picker is still being dragged.
@@ -125,12 +138,12 @@ function drawLook(){
  el('swap').textContent=home?'Just the light':'On the house';el('swap').onclick=()=>{view=home?'strip':'house';drawLook()}
  if(window.house){if(home)house.light(el('art'),next);el('bar').style.background=next.on?house.strip(next)||'#fff1de':'#26303a';el('bar').style.opacity=next.on?.45+.55*(next.look.bright||100)/100:1}
  const words=el('caption').children
- words[0].textContent=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
- const known=window.house&&house.says(next)
- words[1].textContent=(known&&(!dirty()||next.effect)?known+'. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':dirty()?'Your lights haven’t changed yet.':near==='ok'?'Connected over your home Wi-Fi.':'As last reported by Govee or set here.')
+ const known=window.house&&house.says(next), real=window.house&&lamp.on===true&&house.says(lamp), title=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
+ words[0].textContent=title+(known&&(dirty()||lamp.on===true)?': '+known:'');el('tag').hidden=!dirty()
+ words[1].textContent=(dirty()&&say!==problems.unsaved?lamp.on===false?'Your lights are off. Apply turns them on. ':real?'Your lights still show '+real+'. ':'Your lights haven’t changed yet. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':next.on&&seen.real?'These are Govee’s own colors. The movement here is simplified.':dirty()?'':near==='ok'?'Connected over your home Wi-Fi.':'As last reported by Govee or set here.')
  el('go').hidden=!dirty()&&!say
  el('apply').hidden=el('undo').hidden=!dirty();el('apply').disabled=el('undo').disabled=busy||lamp.on===null
- el('apply').textContent=busy?'Applying…':lamp.on===false?'Turn on and apply':'Apply to lights'
+ el('apply').textContent=busy?'Applying…':'Apply'
  el('status').textContent=say||(dirty()?'Not applied yet':'')
 }
 // Keep these lights on the house drawing on Home as well. Only the owner can choose that.
@@ -189,7 +202,11 @@ const panels={
  box.append(make('h3','Effect'));const cards=make('div',undefined,'cards')
  for(const [id,path] of Object.entries(effects)){const b=button(id==='still'?'Still':house.moves[id],()=>{move=id;sketch(cells,true)},id===move);b.insertAdjacentHTML('afterbegin','<svg class="i" viewBox="0 0 34 22" aria-hidden="true"><path d="'+path+'"/></svg>');cards.append(b)}
  box.append(cards)
- if(move!=='still'){box.append(slider('speed','Speed',[1,10],speed,v=>{speed=v;sketch(cells,true)},''));if(!unit(cells).exact)box.append(make('p','A moving effect can repeat up to 11 spots, and this drawing doesn’t repeat. It uses your colors in turn instead.','note'))}
+ if(move!=='still'){
+ const set=v=>{speed=Math.max(1,Math.min(10,v));sketch(cells,true)}, s=slider('speed','Speed',[1,10],speed,set,''), line=make('div',undefined,'nudge')
+ const nudge=(sign,label,by)=>{const b=button(sign,()=>set(speed+by));b.setAttribute('aria-label',label);b.disabled=speed+by<1||speed+by>10;return b}
+ line.append(nudge('‹','Slower',-1),s.lastChild,nudge('›','Faster',1));s.append(line);box.append(s)
+ const u=unit(cells), few=new Set(u.colors).size;if(['slide','back','bounce'].includes(move)&&few===1)box.append(make('p','With one color you can’t see this effect move. Add a second color.','note'));else if(['slide','back','bounce'].includes(move)&&u.colors.length===2)box.append(make('p','When two colors take turns, Slide, Slide back and Bounce look the same. Choose In pairs or Big blocks below to see the difference.','note'));if(!u.exact)box.append(make('p','A moving effect can repeat up to 11 spots, and this drawing doesn’t repeat. It uses your colors in turn instead.','note'))}
  }
  box.append(make('h3','Ready-made patterns'),ready,how)
  if(lamp.roof||can.spots){const says='Lights start on the right side of the house', f=button(lamp.flip?'On':'Off',()=>quick('flip',{on:!lamp.flip}),lamp.flip), l=make('div',undefined,'switch');l.style.marginTop='14px';f.setAttribute('aria-label',says);l.append(make('span',says),f);box.append(l)}
@@ -208,13 +225,16 @@ const panels={
  const input=make('input');input.id='find';input.type='search';input.placeholder='Search';input.setAttribute('aria-label','Search');input.value=find;input.style.marginTop='10px';box.append(input)
  const lists=make('div');box.append(lists)
  const draw=()=>{
- lists.replaceChildren();let any=false
+ lists.replaceChildren();let any=false, guessed=false
  for(const g of can.groups.filter(g=>['diy','snapshots'].includes(g.id)===(only==='diy'))){
  const rows=g.names.map((label,index)=>({label,index})).filter(x=>x.label.toLowerCase().includes(find.trim().toLowerCase()));if(!rows.length)continue
- any=true;const chips=make('div',undefined,'chips')
- for(const {label,index} of rows)chips.append(button(label,()=>choose({kind:'effect',group:g.id,index,name:label}),!!now&&now.group===g.id&&now.name===label&&(now.index===undefined||now.index===index)))
+ any=true;const pics=only!=='diy', chips=make('div',undefined,pics?'samples':'chips')
+ for(const {label,index} of rows){const b=button(label,()=>choose({kind:'effect',group:g.id,index,name:label}),!!now&&now.group===g.id&&now.name===label&&(now.index===undefined||now.index===index))
+ if(pics){const s=window.house&&house.scene(label), i=make('i');if(s){const c=s.colors;i.style.background=c.length>1?'linear-gradient(90deg,'+c.join(',')+')':c[0];if(!s.real){i.className='guess';guessed=true}}else i.className='unknown';b.prepend(i)}
+ chips.append(b)}
  lists.append(make('h3',groups[g.id]||g.id),chips)
  }
+ if(guessed)lists.prepend(make('p','Samples with a dashed edge are a guess from the name. The rest use Govee’s own colors.','note'))
  if(!any)lists.append(make('p',find?'Nothing matches.':only==='diy'?'Nothing saved yet.':'Govee didn’t list any scenes.','note'))
  if(can.missing)lists.append(make('p','Some lists couldn’t be loaded. Tap Refresh in a minute.','note'))
  if(only==='diy')lists.append(make('p','Looks you save under DIY in the Govee app appear here after Refresh.','note'))
@@ -304,7 +324,7 @@ el('power').onclick=()=>quick('power',{on:lamp.on!==true})
 // Power and the small switches act right away.
 async function quick(step,more,done){
  if(busy)return
- busy=true;say='';draw()
+ busy=true;say='';sent++;draw()
  const r=await post(step,more);busy=false
  if(r.data&&r.data.light)lamp=r.data.light
  if(r.data&&r.data.options)can=r.data.options
@@ -314,12 +334,12 @@ async function quick(step,more,done){
 el('apply').onclick=async()=>{
  if(busy||!dirty())return
  const look={...draft};busy=true;say='Sending to your lights…';draw()
+ sent++
  let r
  if(look.kind==='spots'||look.kind==='moving'){
- let why='away';try{why=await wifi().postMessage({step:look.kind==='spots'?'paint':'move',colors:look.colors,...(look.kind==='moving'?{move:look.move,speed:look.speed}:{}),...(look.bright?{bright:look.bright}:{})})}catch(e){}
- // The lights already have it. Telling the service lets Home and other devices show it too.
- if(why==='ok'){r=await post('shown',{look});if(!(r.data&&r.data.ok))r={data:{ok:true,light:{...lamp,on:true,effect:look}}}}
- else{if(why==='away')near='away';r={data:{ok:false,why}}}
+ // Let Home do it when this page is open over Home, so leaving early can't lose the new look.
+ let by=house;try{if(parent!==window&&parent.house&&parent.house.send)by=parent.house}catch(e){}
+ r={data:await by.send(api,token,name,JSON.stringify(look))};if(r.data.why==='away')near='away'
  }else r=await post('apply',{look})
  busy=false
  if(r.data&&r.data.light)lamp=r.data.light
@@ -334,9 +354,10 @@ async function load(fresh){
  if(!name){warn('Go back Home and tap one of your Govee lights.');return}
  el('name').textContent=name;document.title=name+' · MHome'
  if(busy){timer=setTimeout(load,5000);return}
- const first=!can, asked=!can||fresh===true, r=await post(asked?'options':'look',fresh===true?{fresh:true}:{})
+ const first=!can, was=sent, asked=!can||fresh===true, r=await post(asked?'options':'look',fresh===true?{fresh:true}:{})
  if(r.status===401){el('layout').hidden=el('go').hidden=true;warn('Your access has ended. Go back Home to log in again.');return}
  if(r.status===404){warn('This page needs the newest version of the service. In Render, choose Manual Deploy, then Deploy latest commit.');return}
+ if(was!==sent){timer=setTimeout(load,3000);return}
  if(r.data&&r.data.light&&(can||r.data.options)&&!busy){
  fails=0;const before=JSON.stringify(lamp);lamp=r.data.light;if(r.data.options)can=r.data.options
  warn(lamp.on===null?'This light is offline, so changes can’t be sent.':'')
