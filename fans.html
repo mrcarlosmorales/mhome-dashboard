@@ -53,13 +53,16 @@ async function press(f,button){
 function keys(f){
  const box=make('div'), key=(text,button,label)=>{const b=make('button',text);b.type='button';b.disabled=pressing;b.dataset.key=f.name+'|'+button;b.setAttribute('aria-label',f.name+', '+(label||button));b.onclick=()=>press(f,button);return b}
  const main=make('div',undefined,'press');const lit=(button,on)=>{const b=key(button,button);if(typeof on==='boolean'){b.classList.toggle('now',on);b.setAttribute('aria-pressed',on)}return b}
- main.append(lit('Power',f.on));if(typeof f.light==='boolean')main.append(lit('Light',f.light))
- const speeds=make('div',undefined,'press speeds'), top=Math.min(9,f.top>0?f.top:6)
- for(let n=1;n<=top;n++){const b=key(String(n),'Speed '+n);if(f.on===true&&!f.breeze&&f.speed===n)b.classList.add('now');speeds.append(b)}
+ // The app says which buttons Bond has for each fan. Until then, show the usual ones.
+ const top=Math.min(9,f.top>0?f.top:6), known=Array.isArray(f.buttons)&&f.buttons.length>0
+ const has=b=>known?f.buttons.includes(b):b==='Power'||b==='Light'&&typeof f.light==='boolean'||/^[248] Hour$/.test(b)||/^Speed /.test(b)&&+b.slice(6)<=top
+ for(const b of ['Power','Power On','Power Off','Light','Light On','Light Off'])if(has(b))main.append(lit(b,b==='Power'?f.on:b==='Light'?f.light:null))
+ const speeds=make('div',undefined,'press speeds')
+ for(let n=1;n<=9;n++)if(has('Speed '+n)){const b=key(String(n),'Speed '+n);if(f.on===true&&!f.breeze&&f.speed===n)b.classList.add('now');speeds.append(b)}
  const time=make('details',undefined,'time'), row=make('div',undefined,'press');time.open=timers.has(f.name);time.append(make('summary','Timer'),row)
  time.ontoggle=()=>{time.open?timers.add(f.name):timers.delete(f.name)}
- for(const h of [2,4,8])row.append(key(h+' hours',h+' Hour','turn off after '+h+' hours'))
- box.append(main,speeds,time)
+ for(const h of [1,2,4,8])if(has(h+' Hour'))row.append(key(h+(h===1?' hour':' hours'),h+' Hour','turn off after '+h+(h===1?' hour':' hours')))
+ box.append(...[main,speeds].filter(x=>x.children.length),...(row.children.length?[time]:[]))
  const s=said.get(f.name);if(s){const p=make('p',s.text,'said'+(s.bad?' bad':''));p.setAttribute('role','status');box.append(p)}
  return box
 }

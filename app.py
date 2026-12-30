@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -379,6 +379,7 @@ def handle(env,start):
         try: fans=clean_fans(json.loads(env["wsgi.input"].read(size)))
         except ValueError: fans=None
         if fans is None: return reply("400 Bad Request")
+        fans_data()
         return reply("200 OK",{"fans":save_fans(fans)})
     if path=="/lights":
         # Choosing which lights appear. Only an owner can see the list or change it.
@@ -490,6 +491,9 @@ def clean_fans(ask):
         fan["name"]=fan["name"] or "Fan"
         for k in ("on","light","breeze"): fan[k]=row.get(k) if isinstance(row.get(k),bool) else None
         for k in ("speed","top"): fan[k]=row.get(k) if type(row.get(k)) is int and 0<=row[k]<=100 else None
+        # The buttons Bond has for this fan. Older versions of the app don't send them.
+        names=row.get("buttons")
+        if isinstance(names,list): fan["buttons"]=[n for n in names[:40] if isinstance(n,str) and re.fullmatch("[A-Za-z0-9 ]{1,20}",n)]
         fans.append(fan)
     return fans
 
@@ -508,6 +512,9 @@ def fans_data():
 def save_fans(fans):
     with fans_lock:
         now=time.monotonic()
+        # A reading without buttons, as when the app has just opened, keeps the ones already known.
+        before={f["name"]:f["buttons"] for f in (fans_state["value"] or {}).get("list",[]) if "buttons" in f}
+        fans=[dict(f,buttons=before[f["name"]]) if "buttons" not in f and f["name"] in before else f for f in fans]
         value=fans_state["value"]={"list":fans,"seen":int(time.time())}
         # Save changes, but at most every 10 seconds, and otherwise every 5 minutes, to save database commands.
         since=now-fans_state["wrote"]
