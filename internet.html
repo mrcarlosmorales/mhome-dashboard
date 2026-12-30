@@ -212,7 +212,7 @@ async function load(){
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
  if(next){
- data=next;fails=0;el('charts').classList.remove('dim');warn('');draw()
+ data=next;fails=0;el('charts').classList.remove('dim');warn(data.live&&data.live.old?'UniFi isn’t answering right now. Showing the last reading, from '+new Date(data.live.old*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'');draw()
  const loading=['live','history','devices'].some(k=>data[k]&&data[k].state==='loading')
  timer=setTimeout(load,loading?4000:60000);return
  }

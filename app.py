@@ -1,4 +1,4 @@
-import base64, hmac, json, os, ssl, threading, time
+import base64, hmac, json, os, ssl, threading, time, traceback
 import certifi, secrets
 pair_lock = threading.Lock()
 pending = {}
@@ -26,6 +26,9 @@ client = None
 next_read = 0
 reading = None
 sense_state = "unavailable"
+# How long an old reading may stand in while a service isn't answering. It is always shown with its time.
+KEEP = 1800
+sense_last = {"watts":None,"at":0,"live":None,"misses":0}
 
 import logins
 from sense_energy.sense_exceptions import SenseMFARequiredException
@@ -107,13 +110,21 @@ def current():
         if time.monotonic() >= next_read:
             try:
                 reading, sense_state = sense_read(), "ok"
+                sense_last.update(watts=reading,at=int(time.time()),misses=0,live=None)
                 next_read = time.monotonic() + 60
             except Exception as error:
                 print("Sense check",type(error).__name__,flush=True)
                 client = reading = None
                 sense_state = "connect" if isinstance(error,logins.NotConnected) and set_up("sense") else "unavailable"
-                next_read = time.monotonic() + 300
+                if sense_state=="connect": sense_last["watts"] = None
+                sense_last["misses"] += 1
+                next_read = time.monotonic() + (300 if sense_state=="connect" else (30,60,120)[sense_last["misses"]-1] if sense_last["misses"]<4 else 300)
         return reading
+
+def sense_kept():
+    """The last reading, while Sense isn't answering. None once it is too old to be useful."""
+    if reading is None and sense_state=="unavailable" and sense_last["watts"] is not None and time.time()-sense_last["at"]<KEEP:
+        return {"watts":sense_last["watts"],"at":sense_last["at"]}
 
 import requests
 
@@ -125,8 +136,15 @@ def db(*args):
     url = os.environ["UPSTASH_REDIS_REST_URL"].rstrip("/")
     if not url.startswith("https://") or not url.endswith(".upstash.io"):
         raise ValueError("Invalid database host")
-    response = requests.post(url,headers={"Authorization":"Bearer "+os.environ["UPSTASH_REDIS_REST_TOKEN"]},
-                             json=list(args),timeout=5,allow_redirects=False)
+    # Repeating one of these can't do anything twice, so one lost reply is tried again.
+    for again in (args[0] in ("HGET","HGETALL","HSET","HDEL","LRANGE"),False):
+        try:
+            response = requests.post(url,headers={"Authorization":"Bearer "+os.environ["UPSTASH_REDIS_REST_TOKEN"]},
+                                     json=list(args),timeout=5,allow_redirects=False)
+            if not again or response.status_code<500: break
+        except requests.RequestException:
+            if not again: raise
+        time.sleep(.3)
     response.raise_for_status()
     return response.json()["result"]
 
@@ -161,7 +179,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.11.1"
+VERSION = "1.12.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -169,6 +187,20 @@ def owner_login(key,token):
     record=json.loads(row) if row else {}
     user=people.row(accounts.USERS,record["user"]) if record.get("user") and not record.get("revoked") else None
     return bool(user) and user["role"]=="owner"
+
+CONFIRM_SECONDS = 900
+def just_logged_in(key,token):
+    """Whether this login was made with a passkey in the last few minutes. The app confirms this way."""
+    row=db("HGET",registry,identifier(key,token))
+    record=json.loads(row) if row else {}
+    return bool(record.get("user")) and not record.get("revoked") and 0<=time.time()-record.get("created",0)<CONFIRM_SECONDS
+
+def confirmed(key,token,proof):
+    """Connecting or disconnecting a service needs a fresh Face ID or passkey, not just an open screen."""
+    if just_logged_in(key,token): return True
+    user=people.owner(key,proof.encode("ascii","ignore")) if isinstance(proof,str) else None
+    row=db("HGET",registry,identifier(key,token))
+    return bool(user) and bool(row) and json.loads(row).get("user")==user
 
 def connections():
     """How each service is doing. No logins, keys or IDs."""
@@ -180,14 +212,15 @@ def connections():
     climate=climate_live.get(1) if set_up("ecobee") else {}
     extra=govee_lights.list()
     appliances=lg_live.get(1) if set_up("lg") else {}
-    def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off")
+    def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off",**({"old":row["old"]} if ready and row.get("old") else {}))
     watts,lights,heater=current(),light_data(),rheem_data()
     net=unifi_live.get(1) if unifi_ready() else {}
     temps=mocreo_live.get(1) if mocreo_ready() else {}
     sensors=temps.get("list") or []
     fans=fans_data() or {}
+    kept=sense_kept()
     return {
-        "sense":service(set_up("sense"),{"state":"ok" if watts is not None else sense_state},watts=watts),
+        "sense":service(set_up("sense"),{"state":"ok","old":kept["at"]} if kept else {"state":"ok" if watts is not None else sense_state},watts=kept["watts"] if kept else watts),
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
@@ -238,9 +271,17 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
+ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 def application(env,start):
     try: return handle(env,start)
-    except Exception:
+    except Exception as error:
+        # What kind of error and where, never its message, which could hold something private.
+        spot=traceback.extract_tb(error.__traceback__)[-1:]
+        ours=[f for f in traceback.extract_tb(error.__traceback__) if os.path.dirname(os.path.abspath(f.filename))==HERE] or spot
+        print("Error",env.get("PATH_INFO") if env.get("PATH_INFO") in ROUTES else "other",type(error).__name__,
+              " < ".join(os.path.basename(f.filename)+":"+str(f.lineno) for f in reversed(ours[-3:])),flush=True)
         start("503 Service Unavailable",[("Cache-Control","no-store"),("Access-Control-Allow-Origin",site(env)),("Vary","Origin")])
         return [b'{}']
 
@@ -253,7 +294,7 @@ def handle(env,start):
                        ("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
         return [json.dumps(data).encode() if data is not None else b""]
     path = env["PATH_INFO"]
-    if path not in ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS:
+    if path not in ROUTES:
         return reply("404 Not Found")
     if env["REQUEST_METHOD"] == "OPTIONS":
         return reply("204 No Content")
@@ -324,7 +365,10 @@ def handle(env,start):
         if not 0<size<=2048: return reply("413 Content Too Large")
         try: ask=json.loads(env["wsgi.input"].read(size))
         except ValueError: ask=None
-        return reply("200 OK",{"result":login_step(ask if isinstance(ask,dict) else {})})
+        ask=ask if isinstance(ask,dict) else {}
+        if not master and ask.get("step") in ("login","code","disconnect") and not confirmed(key,token,ask.get("confirm")):
+            return reply("200 OK",{"result":"confirm"})
+        return reply("200 OK",{"result":login_step(ask)})
     if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
@@ -375,7 +419,7 @@ def handle(env,start):
         if owner:
             for name in LOGINS: services[name].update(login_facts(name))
             services["lights"]["ends"]=plan_end()
-        return reply("200 OK",{"owner":owner,"services":services,"version":VERSION})
+        return reply("200 OK",{"owner":owner,"services":services,"version":VERSION,"confirmed":owner and (admin or just_logged_in(key,token))})
     # Start the UniFi reading first so it runs while Sense and lights are read.
     if unifi_ready(): unifi_live.start()
     if mocreo_ready(): mocreo_live.start()
@@ -384,7 +428,7 @@ def handle(env,start):
     if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     govee_state=govee_live.get(1) if set_up("govee") else None
-    return reply("200 OK", {"watts":watts,"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
+    return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
@@ -448,6 +492,7 @@ status_only = False
 lamp_codes = {}
 lamp_ids = []
 lamp_times = {}
+lamp_good = {"at":float("-inf"),"misses":0}
 switched = []
 
 class LightDenied(ValueError): pass
@@ -609,6 +654,8 @@ def light_data():
     with lamp_lock:
         now=time.monotonic()
         if now<lamp_next: return lamp_cache
+        # Only what the last good reading and later alerts said, by light.
+        before={i:x["on"] for i,x in zip(lamp_ids,lamp_cache)} if len(lamp_ids)==len(lamp_cache) else {}
         lamp_cache=[]
         # Check less often only while alerts are really arriving, not just because the line is open.
         lamp_next=now+(600 if connected.is_set() and now-alert_heard<86400 else 150)
@@ -617,6 +664,7 @@ def light_data():
             lights=cfg["lights"]
             if not 1<=len(lights)<=MAX_LIGHTS or not all(re.fullmatch("[a-zA-Z0-9]{18,26}",i) for i in lights): return []
             lamp_cache=[dict(name=n,on=None) for n in lights.values()]
+            lamp_ids[:]=lights
             if now>=token_until:
                 auth=tuya_get(cfg,"/v1.0/token?grant_type=1")
                 tuya_token=auth["access_token"]
@@ -635,11 +683,15 @@ def light_data():
             lamp_codes.clear()
             lamp_codes.update({r["id"]:lamp_code(r) for r in rows if r["id"] in lights})
             lamp_cache=[dict(name=n,on=states.get(i)) for i,n in lights.items()]
+            lamp_good.update(at=now,misses=0)
             print("Light readings",sum(x["on"] is not None for x in lamp_cache),"of",len(lamp_cache),flush=True)
         except Exception as error:
             print("Light check",type(error).__name__,flush=True)
             token_until=0
-            lamp_next=now+310
+            lamp_good["misses"]+=1
+            lamp_next=now+{1:30,2:90}.get(lamp_good["misses"],310)
+            # A few minutes is safe for a switch. After that it's better to say MHome doesn't know.
+            if now-lamp_good["at"]<600: lamp_cache=[dict(x,on=before.get(i)) for x,i in zip(lamp_cache,lights)]
         return lamp_cache
 
 # Read-only Rheem EcoNet status. These are the public identifiers of the EcoNet app, not secrets.
@@ -711,6 +763,7 @@ def rheem_login(email, password):
     return auth["user_token"]
 
 rheem_misses = 0
+rheem_good = {"value":None,"at":0}
 def read_rheem():
     global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids, rheem_misses
     now = time.monotonic()
@@ -734,6 +787,7 @@ def read_rheem():
         result=heater_state(heater) if heater else {"state":"missing"}
         rheem_ids=(str(heater.get("device_name")),str(heater.get("serial_number"))) if heater else None
         rheem_misses=0
+        rheem_good.update(value=result if result["state"]=="ok" else None,at=int(time.time()))
         print("Rheem reading",result["state"],flush=True)
     except Exception as error:
         # Wait an hour after a rejected login so retries cannot lock the account.
@@ -743,6 +797,10 @@ def read_rheem():
         rheem_misses+=1
         result={"state":"login" if rejected else "connect" if isinstance(error,logins.NotConnected) else "unavailable"}
         if rejected: wait=3600
+        if result["state"]!="unavailable": rheem_good["value"]=None
+        else:
+            wait={1:60,2:120}.get(rheem_misses,300)
+            if rheem_good["value"] and time.time()-rheem_good["at"]<KEEP: result=dict(rheem_good["value"],old=rheem_good["at"])
     with rheem_lock:
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
 
@@ -755,27 +813,48 @@ UNIFI_RANGES = {"24h":("5m",300),"7d":("1h",3600),"30d":("1h",3600)}
 class UnifiKey(Exception): pass
 
 class Background:
-    """Refresh a reading on its own thread, and keep serving the last one meanwhile."""
-    def __init__(self, name, read, seconds):
-        self.name, self.read, self.seconds = name, read, seconds
+    """Refresh a reading on its own thread, and keep serving the last one meanwhile.
+
+    When a service doesn't answer, the last good reading stays for a while, marked with its time.
+    """
+    def __init__(self, name, read, seconds, keep=KEEP):
+        self.name, self.read, self.seconds, self.keep = name, read, seconds, keep
         self.lock, self.idle = threading.Lock(), threading.Event()
         self.value, self.due, self.busy = None, 0, False
+        self.good, self.at, self.misses, self.turn = None, 0, 0, 0
+        # Services that limit requests are asked again more slowly.
+        self.waits = (20,60,120) if seconds<180 else (60,120,180)
     def start(self):
         with self.lock:
             if self.busy or time.monotonic()<self.due: return
             self.busy=True
             self.idle.clear()
-            threading.Thread(target=self.run,daemon=True).start()
-    def run(self):
-        wait=self.seconds
-        try: value=self.read()
+            threading.Thread(target=self.run,args=(self.turn,),daemon=True).start()
+    def run(self, turn=0):
+        wait, missed = self.seconds, False
+        try:
+            value=self.read()
+            missed=self.keep>0 and value.get("state")=="unavailable"
         except Exception as error:
             print("Check",self.name,type(error).__name__,flush=True)
-            value={"state":"key" if isinstance(error,UnifiKey) else "unavailable"}
-            wait=900 if isinstance(error,UnifiKey) else 120
+            missed=not isinstance(error,UnifiKey)
+            value={"state":"unavailable" if missed else "key"}
+            wait=120 if missed else 900
         with self.lock:
-            self.value, self.due, self.busy = value, time.monotonic()+wait, False
+            if turn==self.turn:
+                if missed:
+                    self.misses+=1
+                    wait=self.waits[min(self.misses,len(self.waits))-1]
+                    if self.good and time.time()-self.at<self.keep: value=dict(self.good,old=self.at)
+                else:
+                    self.misses, self.at = 0, int(time.time())
+                    self.good=value if value.get("state") in ("ok","online","down") else None
+                self.value, self.due = value, time.monotonic()+wait
+            self.busy=False
         self.idle.set()
+    def drop(self):
+        """Forget everything read so far, as after connecting a different account."""
+        with self.lock: self.value, self.good, self.due, self.misses, self.turn = None, None, 0, 0, self.turn+1
     def get(self, wait):
         self.start()
         if self.busy: self.idle.wait(wait)
@@ -954,7 +1033,8 @@ def read_clients():
                      "kind":next((k for k in ("gateway","accessPoint","switching") if k in (g.get("features") or [])),"")}
                     for g in gear]}
 
-unifi_live = Background("live",read_live,50)
+# Whether the internet is up matters more by the minute, so an old answer is dropped sooner.
+unifi_live = Background("live",read_live,50,600)
 unifi_clients = Background("devices",read_clients,55)
 unifi_history = {span:Background(span,(lambda s:lambda:read_history(s))(span),300 if span=="24h" else 900)
                  for span in UNIFI_RANGES}
@@ -1016,7 +1096,8 @@ import govee
 roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
 govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device),
                            lambda:json.loads(db("HGET",looks_key,"home") or "{}"),lambda kept:db("HSET",looks_key,"home",json.dumps(kept)))
-govee_live = Background("Govee",govee_lights.read,10)
+# It keeps its own last reading too.
+govee_live = Background("Govee",govee_lights.read,10,0)
 
 def govee_page(ask):
     """Read or change one Govee light for its own page."""
@@ -1055,16 +1136,23 @@ def reread(name):
     """Take a new reading now instead of waiting for the next turn."""
     global client, next_read, rheem_token, rheem_cache, rheem_next, rheem_misses
     if name=="sense":
-        with lock: client,next_read=None,0
+        with lock:
+            client,next_read=None,0
+            sense_last.update(watts=None,live=None,misses=0)
+        for part in (*sense_history.values(),sense_bill): part.drop()
     elif name=="rheem":
         for _ in range(100):
             if not rheem_busy: break
             time.sleep(.1)
-        with rheem_lock: rheem_token,rheem_cache,rheem_next,rheem_misses="",None,0,0
+        with rheem_lock:
+            rheem_token,rheem_cache,rheem_next,rheem_misses="",None,0,0
+            rheem_good["value"]=None
+        water_days.clear()
+        water_usage.drop()
     else:
         live={"lg":lg_live,"govee":govee_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
-        with live.lock: live.value,live.due=None,0
+        live.drop()
 
 def login_sense(email, password):
     try: sense_with_password(email,password)
@@ -1072,6 +1160,19 @@ def login_sense(email, password):
     except api.SenseAuthenticationException as error:
         raise logins.Refused("login") if any(c in str(error) for c in ("400","401","403")) else ValueError("Unavailable")
     return "ok"
+
+def end_login(name):
+    """Ask Sense or Rheem to log MHome out. Neither says clearly that it did, so the page doesn't promise it."""
+    try:
+        saved=vault.token(name)
+        if not saved: return
+        if name=="sense":
+            made=sense_from(saved)
+            code=made.s.get(api.API_URL+"logout",headers=made.headers,timeout=8,allow_redirects=False).status_code
+        else:
+            code=requests.post(RHEEM_API+"/user/logout",headers=dict(RHEEM_HEADERS,**{"ClearBlade-UserToken":saved}),json={},timeout=8,allow_redirects=False).status_code
+        print("Logged out of",name,code,flush=True)
+    except Exception as error: print("Logging out of",name,type(error).__name__,flush=True)
 
 def login_step(ask):
     """One step of logging in. Returns what the owner should see next."""
@@ -1102,11 +1203,15 @@ def login_step(ask):
             result=thermostats.code(code)
         elif step=="disconnect":
             if in_render(name): return "render"
-            if name=="ecobee": thermostats.forget()
+            ended=False
+            if name=="ecobee": ended=thermostats.forget()
             elif name=="lg": lg.forget()
             elif name=="govee": govee_lights.forget()
-            else: vault.forget(name)
-            result="ok"
+            else:
+                end_login(name)
+                vault.forget(name)
+            # "ended" means the company confirmed it too.
+            result="ended" if ended else "ok"
         else: return "failed"
         # Logging in only counts if the connection was really saved.
         if result=="ok" and step!="disconnect" and not vault.token(name,True): return "failed"
@@ -1115,7 +1220,7 @@ def login_step(ask):
     except Exception as error:
         print("Login",name,type(error).__name__,flush=True)
         return "failed"
-    if result=="ok": reread(name)
+    if result in ("ok","ended"): reread(name)
     return result
 
 # Read-only Sense details for the Energy page. They reuse the login that current() keeps.
@@ -1123,13 +1228,17 @@ SENSE_SCALES = {"day":(23,25),"week":(7,7),"month":(28,31),"year":(12,12)}
 
 def sense_live():
     watts=current()
-    if watts is None: return {"state":"unavailable"}
+    if watts is None:
+        kept=sense_kept()
+        return dict(sense_last["live"] or {"state":"ok","watts":kept["watts"],"always":None,"devices":[]},old=kept["at"]) if kept else {"state":"unavailable"}
     with lock: rows=list((client._realtime.get("devices") or []) if client else [])
     using={str(d.get("id")):(str(d.get("name") or "Unnamed")[:60],number(d.get("w"))) for d in rows}
     always=using.pop("always_on",(None,None))[1]
     using.pop("solar",None)
-    return {"state":"ok","watts":watts,"always":None if always is None else round(always),
+    found={"state":"ok","watts":watts,"always":None if always is None else round(always),
             "devices":sorted(({"name":n,"w":round(w)} for n,w in using.values() if w and w>=1),key=lambda d:-d["w"])[:40]}
+    sense_last["live"]=found
+    return found
 
 def sense_history_get(path):
     # One request at a time, so two renewals can never use up the same login.

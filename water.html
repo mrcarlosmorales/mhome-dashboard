@@ -121,7 +121,7 @@ function draw(){
  if(el('tablebox').open)table()
 }
 el('tablebox').ontoggle=()=>{if(data&&el('tablebox').open)table()}
-const problems={offline:'Your water heater is offline.',missing:'Rheem doesn’t list a water heater on this account.',login:'Rheem didn’t accept the login. Check it in Render.',off:'Rheem isn’t connected.',unavailable:'Rheem isn’t responding. Trying again every few minutes.'}
+const problems={offline:'Your water heater is offline.',missing:'Rheem doesn’t list a water heater on this account.',login:'Rheem didn’t accept the login. The owner can log in again in Settings, under Connections.',off:'Rheem isn’t connected.',connect:'Rheem ended the connection. The owner can log in again in Settings, under Connections.',unavailable:'Rheem isn’t responding. Trying again every few minutes.'}
 async function load(){
  clearTimeout(timer);theme()
  const id=++run
@@ -133,7 +133,7 @@ async function load(){
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
  if(next){
- data=next;fails=0;el('charts').classList.remove('dim');warn(problems[data.live.state]||'');draw()
+ data=next;fails=0;el('charts').classList.remove('dim');warn(data.live.old?'Rheem isn’t answering right now. Showing the last reading, from '+new Date(data.live.old*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':problems[data.live.state]||'');draw()
  timer=setTimeout(load,data.live.state==='loading'||data.usage.state==='loading'?4000:60000);return
  }
  if(status===401){data=null;el('healthbox').hidden=el('ranges').hidden=el('charts').hidden=el('tablebox').hidden=true;for(const n of ['tiles','energy','water','health','rows'])el(n).replaceChildren();warn('Your access has ended. Go back Home to log in again.');return}

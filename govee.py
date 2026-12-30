@@ -200,7 +200,8 @@ class Govee:
             wait = 1800 if problem.code==429 else 600 if state=="connect" else 120
         except requests.RequestException as error:
             print("Govee",type(error).__name__,flush=True)
-            state, values = "unavailable", None
+            # Try again soon after a first miss, while the last reading is still showing.
+            state, values, wait = "unavailable", None, 30 if self.state=="ok" else 120
         with self.lock:
             # Someone may have connected again or disconnected while this was being read.
             if turn!=self.turn: return {"state":self.state}

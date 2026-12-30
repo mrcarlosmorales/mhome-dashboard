@@ -274,12 +274,14 @@ function listen(){
 }
 function stopEvents(){if(channel)channel.abort();channel=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopEvents();else sense()})
+// Set when a service isn't answering and this is its last reading.
+const lastRead=r=>r&&r.old?'Last read '+readAt(r.old):''
 function drawRheem(r){
  const card=el('rheemCard')
  const ok=!!r&&r.state==='ok'
  const problems={loading:'Checking…',offline:'Water heater offline',missing:'No water heater found',login:'Check Rheem login',connect:'Log in again in Settings',unavailable:'Rheem unavailable'}
  card.querySelector('b').textContent=ok&&Number.isFinite(r.target)?r.target+'°F':'—'
- card.querySelector('span').textContent=ok?[Number.isFinite(r.target)?'Set temp':'',r.mode,r.heating===true?'Heating':r.heating===false?'Idle':'',Number.isFinite(r.hot)?r.hot+'% hot water':''].filter(Boolean).join(' · ')||'Connected':r?problems[r.state]||'Rheem unavailable':'Not connected'
+ card.querySelector('span').textContent=ok?[lastRead(r),Number.isFinite(r.target)?'Set temp':'',r.mode,r.heating===true?'Heating':r.heating===false?'Idle':'',Number.isFinite(r.hot)?r.hot+'% hot water':''].filter(Boolean).join(' · ')||'Connected':r?problems[r.state]||'Rheem unavailable':'Not connected'
 }
 function drawClimate(r){
  const card=el('climateCard'), list=r&&r.state==='ok'&&r.list||[], first=list[0]
@@ -288,8 +290,8 @@ function drawClimate(r){
  card.hidden=!r;placeCards()
  card.querySelector('b').textContent=list.length?list.map(t=>whole(t.temp)||'—').join(' · ')+(list.some(t=>whole(t.temp))?'F':''):'—'
  const set=t=>[whole(t.heat),whole(t.cool)].filter(Boolean).join(' to ')
- card.querySelector('span').textContent=list.length>1?list.map(t=>t.name+' '+(t.online?(t.mode==='Off'?'off':doing[t.doing]||'').toLowerCase():'offline')).join(' · ')
-  :first?[first.mode==='Off'?'Off':doing[first.doing],set(first)?'Set to '+set(first):'',first.comfort].filter(Boolean).join(' · '):r?problems[r.state]||'ecobee unavailable':''
+ card.querySelector('span').textContent=list.length>1?[lastRead(r),...list.map(t=>t.name+' '+(t.online?(t.mode==='Off'?'off':doing[t.doing]||'').toLowerCase():'offline'))].filter(Boolean).join(' · ')
+  :first?[lastRead(r),first.mode==='Off'?'Off':doing[first.doing],set(first)?'Set to '+set(first):'',first.comfort].filter(Boolean).join(' · '):r?problems[r.state]||'ecobee unavailable':''
 }
 // From the National Weather Service: its name for the sky, then what to show by day and by night.
 const skies={skc:['☀️','Sunny','🌙','Clear'],few:['🌤️','Mostly sunny','🌙','Mostly clear'],sct:['⛅','Partly cloudy','☁️'],bkn:['🌥️','Mostly cloudy','☁️'],ovc:['☁️','Cloudy'],rain:['🌧️','Rain'],rain_showers:['🌦️','Showers','🌧️'],rain_showers_hi:['🌦️','Showers','🌧️'],tsra:['⛈️','Thunderstorm'],tsra_sct:['⛈️','Thunderstorm'],tsra_hi:['⛈️','Thunderstorm'],fog:['🌫️','Fog'],haze:['🌫️','Haze'],smoke:['🌫️','Smoke'],dust:['🌫️','Dust'],hot:['☀️','Hot','🌙'],cold:['🥶','Cold'],snow:['🌨️','Snow'],blizzard:['🌨️','Blizzard'],sleet:['🌨️','Sleet'],fzra:['🌧️','Freezing rain'],rain_snow:['🌨️','Rain and snow'],rain_sleet:['🌨️','Sleet'],snow_sleet:['🌨️','Sleet'],rain_fzra:['🌧️','Freezing rain'],snow_fzra:['🌨️','Freezing rain'],tornado:['🌪️','Tornado'],hurricane:['🌀','Hurricane'],tropical_storm:['🌀','Tropical storm']}
@@ -532,7 +534,7 @@ function drawInternet(r){
  const notes={loading:'Checking…',key:'Check UniFi key',unavailable:'UniFi unavailable',unknown:'Status unknown',down:'Home internet unreachable'}
  card.classList.toggle('bad',!!r&&r.state==='down')
  card.querySelector('b').textContent=r&&states[r.state]||'—'
- card.querySelector('span').textContent=!r?'Not connected':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
+ card.querySelector('span').textContent=!r?'Not connected':lastRead(r)?lastRead(r)+'. Checking again…':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
 }
 function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered');openNow='home';tellApp()}
 async function sense(){
@@ -565,10 +567,12 @@ async function sense(){
  drawTemps(data.temps)
  drawLg(data.lg)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
- const bad=!Number.isFinite(data.watts)||!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
+ const kept=data.kept&&Number.isFinite(data.kept.watts)?data.kept:null
+ const bad=!Number.isFinite(data.watts)&&!kept||!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
  el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
+ else if(kept)drawSense(kept.watts.toLocaleString()+' W','Last read '+readAt(kept.at))
  else drawSense('—',data.sense==='connect'?'Log in again in Settings':data.sense==='off'?'Not connected':'Sense unavailable')
  nextCheck=setTimeout(sense,61000);return
  }

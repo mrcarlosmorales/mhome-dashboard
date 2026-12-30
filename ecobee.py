@@ -77,9 +77,16 @@ class Ecobee:
         self.shown, self.status = "", 0
 
     def forget(self):
+        """Delete the saved login, and ask ecobee to end it too. Returns whether ecobee agreed."""
         with self.lock:
+            ended = False
+            try:
+                saved = self.refresh or self.vault.token("ecobee")
+                if saved: ended = requests.post(AUTH+"/oauth/revoke",timeout=8,allow_redirects=False,data={"client_id":CLIENT,"token":saved}).status_code==200
+            except Exception as error: self.report("could not be ended",error)
             self.waiting, self.access, self.until, self.refresh = None, "", 0, ""
             self.vault.forget("ecobee")
+            return ended
 
     # Signing in. Only an owner can start it, from Settings, because it can send a text message.
     # The email and password are only used here and are never kept.
@@ -185,7 +192,10 @@ class Ecobee:
             answer = requests.post(AUTH+"/oauth/token",timeout=10,allow_redirects=False,
                                    data={"grant_type":"refresh_token","refresh_token":self.refresh,"client_id":CLIENT})
             if answer.status_code==200: return self.keep(answer.json())
-            if answer.status_code not in (400,401,403): raise ValueError("Unavailable")
+            # A turned-away or overloaded server isn't an ended login. Only ecobee's own answer counts.
+            try: said = str(answer.json().get("error") or "")
+            except (ValueError,AttributeError): said = ""
+            if answer.status_code not in (400,401,403) or said not in ("invalid_grant","invalid_token","unauthorized_client","access_denied"): raise ValueError("Unavailable")
         self.access, self.until = "", 0
         raise NotConnected()
 

@@ -61,7 +61,7 @@ async function load(){
  status=res.status;if(res.ok)next=await res.json()
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
- if(next){fails=0;last=next.climate;warn('');draw();timer=setTimeout(load,next.climate.state==='loading'?4000:60000);return}
+ if(next){fails=0;last=next.climate;warn(last.old?'ecobee isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.climate.state==='loading'?4000:60000);return}
  if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(last)draw()
  if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))

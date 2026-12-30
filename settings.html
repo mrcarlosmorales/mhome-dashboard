@@ -14,8 +14,8 @@ main{max-width:760px;margin:0 auto}header{max-width:760px;margin:0 auto}
 .row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 18px;color:var(--ink);text-decoration:none;font:inherit;text-align:left;background:none;border:0;cursor:pointer}.row .i{font-size:24px;width:30px;text-align:center}.row .t{flex:1;min-width:0}.row b{display:block;font-size:17px}.row small{color:var(--soft);display:block;font-size:14px}
 .row.link:after,summary:after{content:"›";font-size:24px;color:var(--soft)}details[open]>summary:after{transform:rotate(90deg)}summary{list-style:none}summary::-webkit-details-marker{display:none}
 .state{font-weight:600;font-size:14px;white-space:nowrap;color:var(--accent)}.state.bad{color:#a3341f}.night .state.bad{color:#ffb4a1}.state.off{color:var(--soft)}
-.more{padding:0 18px 18px 62px}.more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.more dt{color:var(--soft)}.more dd{margin:0}.more p{font-size:15px;margin:12px 0 0}.note{color:var(--soft);font-size:14px}
-.go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
+.more{padding:0 18px 18px 62px}.more dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}.more dt{color:var(--soft)}.more dd{margin:0}.more p{font-size:15px;margin:12px 0 0}.note{color:var(--soft);font-size:14px}.more .safe{background:var(--page);border-radius:12px;padding:12px 14px;font-size:14px}
+.go{font:600 15px Arial;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#12685d;color:#fff;cursor:pointer;margin-top:14px}.go:disabled{opacity:.6;cursor:default}.go.confirm{display:inline-flex;align-items:center;text-decoration:none}.go.plain{background:none;border:1px solid var(--soft);color:var(--ink)}
 .pick{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--grid)}.pick input[type=checkbox]{width:24px;height:24px;accent-color:#12685d;flex:none}.pick input[type=text]{flex:1;min-width:0;font:16px Arial;padding:9px 11px;border:1px solid var(--grid);border-radius:9px;background:var(--page);color:var(--ink)}.pick input[type=text]:disabled{border-color:transparent;background:none;opacity:.75}.pick small{color:var(--soft)}
 .field{display:block;font-size:14px;color:var(--soft);margin-top:12px}.field input{display:block;width:100%;max-width:340px;font:16px Arial;padding:11px 12px;margin-top:4px;border:1px solid var(--soft);border-radius:10px;background:var(--page);color:var(--ink)}.show{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}.show input{width:18px;height:18px}.field .code{font:600 24px Arial;letter-spacing:5px;width:190px}
 .sort{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 8px 0 18px;background:var(--card)}.sort span{flex:1;min-width:0;overflow-wrap:anywhere}.sort button{border:0;background:none;color:var(--soft);font-size:24px;width:52px;height:52px;padding:0;cursor:grab;touch-action:none}.sort.held{background:var(--hover);box-shadow:0 3px 14px #0003;position:relative;z-index:1}#arrange h2{margin:20px 0 -4px 4px;font-size:16px}
@@ -44,6 +44,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <div id="arrange" hidden><p class="note">Drag the handles to change the order. This changes Home on this device only, so each screen can have its own.</p><div id="orders"></div><button class="go plain" id="reset">Reset to the original order</button></div>
 <div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
 </main>
+<script src="./auth.js"></script>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
@@ -52,7 +53,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.11.1'
+const version='1.12.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -104,7 +105,7 @@ function showOrders(){
 async function arrange(){
  showOrders()
  if(tiles||!token)return
- const r=await ask('/sense')
+ const r=await reach('/sense')
  if(!r.data)return
  const names=list=>(list||[]).map(x=>[x.name,x.name])
  tiles={lights:names(r.data.lights),temps:names(r.data.temps&&r.data.temps.list),lg:names(r.data.lg&&r.data.lg.list)};showOrders()
@@ -127,19 +128,19 @@ const words={loading:'Checking…',off:'Not set up',login:'Check login',key:'Che
 const good=['ok','online','down']
 // What each one is, how often it updates, what MHome can do with it, and where its login is kept.
 const kinds={
- sense:{icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
- rheem:{icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
- ecobee:{icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
- govee:{icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change colors and effects',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
- lg:{icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
- lights:{icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
- fans:{icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'Buttons in the iPhone and iPad app, view only elsewhere',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
- mocreo:{icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
- unifi:{icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
+ sense:{sees:'Your electricity use, bill estimate and the devices Sense recognizes',safe:'Your password is used once, then forgotten. Sense’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
+ rheem:{sees:'Your water heater’s settings, status and usage',safe:'Your password is used once, then forgotten. Rheem’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
+ ecobee:{sees:'Temperatures, settings, room sensors and thermostat alerts',safe:'Your password is used once, then forgotten. MHome asks ecobee for permission to view only.',icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
+ govee:{sees:'Your lights’ names, colors and effects',safe:'Uses a key from Govee, never your password. You can replace the key in the Govee app at any time.',icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change colors and effects',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
+ lg:{sees:'What your appliances are doing, and refrigerator settings',safe:'Uses a token you make on LG’s site, never your password. You choose what it allows, and can delete it there.',icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
+ lights:{sees:'The names of your lights and switches, and whether they’re on',safe:'Uses a developer key for your Smart Life account, never your password.',icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
+ fans:{sees:'Each fan’s name, room, speed and light',safe:'Your Bond access code stays in the app on your iPhone or iPad. It’s never sent to MHome’s service.',icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'Buttons in the iPhone and iPad app, view only elsewhere',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
+ mocreo:{sees:'Temperature, humidity and battery of each sensor',safe:'Uses a key from Mocreo, never your password.',icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
+ unifi:{sees:'Whether your internet is up, its speed, and the names of connected devices',safe:'Uses a key from UniFi, never your password. MHome never sees which websites anyone visits.',icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
 }
 const isGood=(id,s)=>good.includes(s.state)&&!(id==='fans'&&Date.now()/1000-s.seen>86400)
-const label=(id,s)=>!good.includes(s.state)?words[s.state]||'Not responding':isGood(id,s)?'Connected':'No recent reading'
-async function ask(path,options={}){
+const label=(id,s)=>!good.includes(s.state)?words[s.state]||'Not responding':isGood(id,s)?s.old?'Trying again':'Connected':'No recent reading'
+async function reach(path,options={}){
  const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000)
  try{
  const res=await fetch(api+path,{...options,headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
@@ -153,7 +154,7 @@ function roofPicker(box,s){
  pick.append(new Option('None','',false,!s.roof),...s.lights.map(n=>new Option(n,n,false,n===s.roof)))
  pick.onchange=async()=>{
  pick.disabled=true;roofNote='Saving…';note.textContent=roofNote
- const r=await ask('/login',{method:'POST',body:JSON.stringify({service:'govee',step:'roof',light:pick.value})}), result=r.data&&r.data.result
+ const r=await reach('/login',{method:'POST',body:JSON.stringify({service:'govee',step:'roof',light:pick.value})}), result=r.data&&r.data.result
  roofNote=result==='ok'?(pick.value?'Saved. Home now shows these lights along the roof.':'Saved. The roof lights are hidden.'):r.status===403?'Only the owner can change this.':'Couldn’t save. Try again.'
  await load();const now=el('roofpick');if(now)now.focus()
  }
@@ -173,7 +174,7 @@ function planBox(box,s){
  day.type='date';day.id='planday';day.required=true;day.value=plan.typed===null?s.ends:plan.typed;day.oninput=()=>{plan.typed=day.value};save.disabled=plan.busy;field.append(day);form.append(field,save)
  form.onsubmit=async e=>{
  e.preventDefault();const ends=day.value;plan={typed:ends,note:'',busy:true};draw()
- const r=await ask('/login',{method:'POST',body:JSON.stringify({service:'lights',step:'plan',ends})}), result=r.data&&r.data.result
+ const r=await reach('/login',{method:'POST',body:JSON.stringify({service:'lights',step:'plan',ends})}), result=r.data&&r.data.result
  plan=result==='ok'?{typed:null,note:'Saved. MHome will remind you 30 days before.',busy:false}:{typed:ends,note:result==='date'?'Choose a date after today, within two years.':r.status===403?'Only the owner can change this.':'Couldn’t save. Try again.',busy:false}
  if(result==='ok'){data.services.lights.ends=ends;try{localStorage.setItem('mhome-renewed',ends+' '+Date.now())}catch(e){}}
  draw()
@@ -184,7 +185,7 @@ function lightPicker(box){
  if(!picks){
  const b=make('button','Choose lights','go');b.onclick=async()=>{
  b.disabled=true;b.textContent='Finding your lights…'
- const r=await ask('/lights');picks=r.data&&r.data.state==='ok'?r.data:null
+ const r=await reach('/lights');picks=r.data&&r.data.state==='ok'?r.data:null
  message=picks?'':'Couldn’t list the lights in Smart Life. Your current lights are unchanged.';draw()
  }
  box.append(b);if(message)box.append(make('p',message));return
@@ -204,7 +205,7 @@ function lightPicker(box){
  message=!lights.length?'Choose at least one light.':lights.length>picks.max?'Choose no more than '+picks.max+'.':names.some(n=>!n)?'Every light needs a name.':new Set(names).size<names.length?'Two lights have the same name.':''
  if(message){draw();return}
  saving=true;draw()
- const r=await ask('/lights',{method:'POST',body:JSON.stringify({lights})});saving=false
+ const r=await reach('/lights',{method:'POST',body:JSON.stringify({lights})});saving=false
  if(r.data&&r.data.ok){picks=tiles=null;message='Saved. The dashboard now shows '+lights.length+(lights.length===1?' light.':' lights.');load();return}
  message=r.status===403?'Only the owner can change the lights.':r.data&&r.data.why==='changed'?'Your Smart Life devices changed. Cancel and try again.':'Couldn’t save. Nothing was changed.';draw()
  }
@@ -216,15 +217,27 @@ const logins=['sense','rheem','ecobee','lg','govee']
 // These connect with a key the owner makes, instead of an email and password.
 const keyed={lg:'Access token',govee:'API key'}
 let log={id:'',step:'',busy:false}, notes={}
+// Changing a connection needs a fresh Face ID or passkey. The proof lasts 15 minutes and is only kept while this page is open.
+let proof={token:'',until:0}
+const isConfirmed=()=>!!data&&data.confirmed===true||proof.until>Date.now()
+async function confirmMe(id,button){
+ if(isConfirmed())return true
+ const old=button.textContent;button.disabled=true;button.textContent='Confirming…'
+ try{const r=await usePasskey(true);proof={token:r.admin,until:Date.now()+(r.seconds-20)*1000};return true}
+ catch(e){notes={[id]:e.message};draw();return false}
+ finally{button.disabled=false;button.textContent=old}
+}
 const why={blocked:'ecobee has paused logins to this account after too many tries. Wait a few hours, or reset the password at ecobee.com.',robot:'ecobee wants a robot check that MHome can’t do. Your password may be fine.',refused:'ecobee turned away MHome’s server. Your password may be fine.',login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',token:'LG didn’t accept that token. Copy it again, or make a new one.',terms:'LG wants you to accept its terms first. Open the ThinQ app, accept them, then try again.',permission:'That token can’t view your appliances. Make a new one with the viewing permissions ticked.',country:'LG doesn’t offer this in your country.',limit:'LG is limiting requests right now. Wait an hour, then try again.',none:'LG didn’t list a washer, dryer or refrigerator. Check that the token can view all devices, and that you used the same LG account as the ThinQ app.',render:'Delete its email and password in Render first.'}
 async function sendLogin(id,body,form){
  log.busy=true;notes={}
+ const told={ecobee:'If you’re concerned, change your ecobee password too.',sense:'MHome also asked Sense to log it out, but Sense doesn’t confirm that. If you’re concerned, change your Sense password too.',rheem:'MHome also asked Rheem to log it out, but Rheem doesn’t confirm that. If you’re concerned, change your Rheem password too.',lg:'To finish, delete the MHome token on LG’s token page: connect-pat.lgthinq.com.',govee:'To turn off the key itself, apply for a new one in the Govee Home app.'}[id]
  for(const n of form.elements)n.disabled=true
- const r=await ask('/login',{method:'POST',body:JSON.stringify({service:id,...body})}), result=r.data&&r.data.result, code=result==='text'||result==='app'
- log={id:code||result==='code'||result!=='ok'&&body.step==='login'?id:'',step:code?result:result==='code'?log.step:'form',busy:false}
+ const r=await reach('/login',{method:'POST',body:JSON.stringify({service:id,confirm:proof.token,...body})}), result=r.data&&r.data.result, code=result==='text'||result==='app'
+ log={id:code||result==='code'||result!=='ok'&&result!=='confirm'&&body.step==='login'?id:'',step:code?result:result==='code'?log.step:'form',busy:false}
  const said=id==='govee'&&{token:'Govee didn’t accept that key. Copy it again from Govee’s email.',none:'Govee didn’t list any lights that MHome can use. Lights that only use Bluetooth don’t work.',limit:'Govee is limiting requests right now. Try again tomorrow.'}[result]
- notes={[id]:said||(result==='ok'?(body.step==='disconnect'?'Disconnected.':keyed[id]?'Connected.':'Connected. Your password was not saved.'):code?'':r.status===403?'Only the owner can do this.':why[result]||'Couldn’t log in right now. Try again later.')}
- if(result==='ok')await load();else draw()
+ notes={[id]:said||(result==='confirm'?'Confirm it’s you, then try again.':result==='ended'?'Disconnected. '+kinds[id].name+' ended MHome’s access too.':result==='ok'?(body.step==='disconnect'?'Disconnected. MHome’s saved copy is deleted. '+told:keyed[id]?'Connected.':'Connected. Your password was not saved.'):code?'':r.status===403?'Only the owner can do this.':why[result]||'Couldn’t log in right now. Try again later.')}
+ if(result==='confirm'){proof={token:'',until:0};data.confirmed=false}
+ if(result==='ok'||result==='ended')await load();else draw()
  const next=el('loginCode')||el('loginEmail');if(next)next.focus()
 }
 const day=s=>new Date(s*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})
@@ -259,11 +272,18 @@ function loginSetup(box,id,k,s){
  }else{
  const again=s.state!=='off'
  go.type='button';go.textContent=(again?'Log in again':'Connect '+k.name);if(good.includes(s.state))go.className='go plain'
- go.onclick=()=>{log={id,step:'form',busy:false};notes={};draw();el('loginEmail').focus()}
+ go.onclick=async()=>{if(!await confirmMe(id,go))return;log={id,step:'form',busy:false};notes={};draw();el('loginEmail').focus()}
+ // Passkeys don’t work inside the app’s own pages, so the app opens its login sheet instead.
+ if(inApp&&!isConfirmed()){
+ const link=make('a','Confirm with Face ID','go confirm');link.href='./login.html';link.target='_top'
+ box.append(make('p','To '+(again?'log in again or disconnect':'connect')+', first confirm it’s you. MHome then opens Home. Come back here within 15 minutes.'),link)
+ if(notes[id]){const n=make('p',notes[id]);n.setAttribute('role','status');box.append(n)}
+ return
+ }
  form.append(go)
  if(again&&!s.render){
  stop.textContent='Disconnect'
- stop.onclick=()=>{if(stop.dataset.sure!=='1'){stop.dataset.sure='1';stop.textContent='Tap again to disconnect';return}sendLogin(id,{step:'disconnect'},form)}
+ stop.onclick=async()=>{if(stop.dataset.sure!=='1'){stop.dataset.sure='1';stop.textContent='Tap again to disconnect';return}if(await confirmMe(id,stop))sendLogin(id,{step:'disconnect'},form)}
  form.append(stop)
  }
  box.append(form)
@@ -294,11 +314,11 @@ function draw(){
  const d=make('details'), sum=make('summary',undefined,'row'), t=make('span',undefined,'t'), icon=make('span',k.icon,'i'), box=make('div',undefined,'more'), dl=make('dl');d.dataset.id=id;d.open=open.has(id);icon.setAttribute('aria-hidden','true')
  t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
  sum.append(icon,t,make('span',isGood(id,s)&&renewSoon(s)?'Renew soon':label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)&&!renewSoon(s)?'':' bad')))
- const facts=[['Updates',k.every],['MHome can',k.can]]
+ const facts=[...(s.old?[['Last read',when(s.old)+'. '+k.name+' isn’t answering right now, so MHome is trying again.']]:[]),['Updates',k.every],['MHome sees',k.sees],['MHome can',k.can]]
  if(data.owner)facts.push(keyed[id]?[keyed[id],'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
  if(data.owner&&s.since)facts.push(['Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
- box.append(dl)
+ box.append(dl,make('p',k.safe,'safe'))
  if(id==='lights'&&data.owner&&s.state!=='off'){if(s.ends)planBox(box,s);lightPicker(box)}
  if(id==='fans')fansSetup(box)
  if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)
@@ -317,7 +337,7 @@ async function load(){
  el('how').textContent=who?(who.role==='owner'?'Owner':'Invited member'):token?'This screen was paired by the owner.':'Go back Home to log in.'
  el('leave').hidden=!token;el('leave').textContent=who?'Log out':'Disconnect this display';delete el('leave').dataset.sure
  if(!token){el('overall').textContent='Log in to see your connections';return}
- const r=await ask('/connections')
+ const r=await reach('/connections')
  if(id!==run)return
  if(r.data){
  fails=0;warn('');data=r.data;about();el('manage').hidden=!data.owner
