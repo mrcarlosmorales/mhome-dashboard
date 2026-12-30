@@ -52,7 +52,8 @@ async function press(f,button){
 }
 function keys(f){
  const box=make('div'), key=(text,button,label)=>{const b=make('button',text);b.type='button';b.disabled=pressing;b.dataset.key=f.name+'|'+button;b.setAttribute('aria-label',f.name+', '+(label||button));b.onclick=()=>press(f,button);return b}
- const main=make('div',undefined,'press');main.append(key('Power','Power'));if(typeof f.light==='boolean')main.append(key('Light','Light'))
+ const main=make('div',undefined,'press');const lit=(button,on)=>{const b=key(button,button);if(typeof on==='boolean'){b.classList.toggle('now',on);b.setAttribute('aria-pressed',on)}return b}
+ main.append(lit('Power',f.on));if(typeof f.light==='boolean')main.append(lit('Light',f.light))
  const speeds=make('div',undefined,'press speeds'), top=Math.min(9,f.top>0?f.top:6)
  for(let n=1;n<=top;n++){const b=key(String(n),'Speed '+n);if(f.on===true&&!f.breeze&&f.speed===n)b.classList.add('now');speeds.append(b)}
  const time=make('details',undefined,'time'), row=make('div',undefined,'press');time.open=timers.has(f.name);time.append(make('summary','Timer'),row)
