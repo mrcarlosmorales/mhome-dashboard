@@ -71,7 +71,7 @@ function nice(v){if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v));return
 function chart(id,list,series,unit,fmt){
  const box=el(id);box.replaceChildren()
  const good=list.filter(p=>series.some(s=>num(p[s.k])))
- if(!good.length){box.append(make('p',data.history&&data.history.state==='key'?'Check the UniFi key in Render.':data.history&&data.history.state==='loading'?'Loading history…':'No history available yet.','note'));return}
+ if(!good.length){box.append(make('p',data.history&&data.history.state==='key'?'Replace the UniFi key in Settings, under Connections.':data.history&&data.history.state==='loading'?'Loading history…':'No history available yet.','note'));return}
  const W=Math.max(280,box.clientWidth),H=W<560?190:230,L=46,R=12,T=10,B=26,NS='http://www.w3.org/2000/svg'
  const step=data.history.step*1000, t0=good[0].t, t1=Math.max(good[good.length-1].t,t0+step)
  const top=nice(Math.max(...good.flatMap(p=>series.map(s=>p[s.k]).filter(num))))

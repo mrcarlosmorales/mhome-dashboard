@@ -206,12 +206,14 @@ async function flip(i,lamp){
  // Look at the real light shortly after, in case it didn't respond.
  setTimeout(sense,3500)
 }
+// True once the service says Smart Life isn’t connected, so its lights aren’t expected.
+let noSmart=false
 function drawLights(values=[]){
  lampList=values
- const total=values.length||5, lamps=Array.from({length:total},(_,i)=>values[i]||{})
+ const total=values.length||(noSmart?0:5), lamps=Array.from({length:total},(_,i)=>values[i]||{})
  const known=lamps.filter(l=>typeof l.on==='boolean').length
  const on=lamps.filter(l=>l.on===true).length
- el('lightCount').textContent=known===0?(values.length?'Status unavailable':'Waiting for your lights'):on+' on'+(known<total?' · '+(total-known)+' unknown':' · '+total+' total')
+ el('lightCount').textContent=known===0?(values.length?'Status unavailable':noSmart?'None connected':'Waiting for your lights'):on+' on'+(known<total?' · '+(total-known)+' unknown':' · '+total+' total')
  if(lampNote)el('lightCount').textContent=lampNote
  const rooms=el('rooms'), spot=rooms.contains(document.activeElement)?document.activeElement.dataset:{}, focused=+(spot.i||-1), dotted=+(spot.dot||-1);rooms.textContent=''
  rooms.style.setProperty('--across',total>6?Math.ceil(total/2):total)
@@ -556,7 +558,7 @@ async function sense(){
  if(id!==run)return
  if(reply&&reply.ok&&reply.data){
  const data=reply.data, lights=Array.isArray(data.lights)?data.lights:[]
- clearOutage();lastGood=Date.now();control=data.control===true
+ clearOutage();lastGood=Date.now();noSmart=data.smart===false;control=data.control===true
  planEnds=/^\d{4}-\d\d-\d\d$/.test(data.plan)?data.plan:'';drawRenew()
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
@@ -568,7 +570,7 @@ async function sense(){
  drawLg(data.lg)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
  const kept=data.kept&&Number.isFinite(data.kept.watts)?data.kept:null
- const bad=!Number.isFinite(data.watts)&&!kept||!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
+ const bad=!Number.isFinite(data.watts)&&!kept||!noSmart&&!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
  el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')

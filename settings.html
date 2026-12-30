@@ -53,7 +53,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.12.0'
+const version='1.13.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -213,9 +213,11 @@ function lightPicker(box){
  box.append(list);if(message)box.append(make('p',message));box.append(save,stop)
 }
 // The password goes to the service once, over a secure connection, and is never kept. What is typed stays only in the form.
-const logins=['sense','rheem','ecobee','lg','govee']
+const logins=['sense','rheem','ecobee','lg','govee','unifi','mocreo','lights']
 // These connect with a key the owner makes, instead of an email and password.
-const keyed={lg:'Access token',govee:'API key'}
+const keyed={lg:'Access token',govee:'API key',unifi:'API key',mocreo:'API key',lights:'Access Secret'}
+// Some need a second detail beside the key.
+const second={mocreo:['home','Home ID'],lights:['client','Access ID']}
 let log={id:'',step:'',busy:false}, notes={}
 // Changing a connection needs a fresh Face ID or passkey. The proof lasts 15 minutes and is only kept while this page is open.
 let proof={token:'',until:0}
@@ -227,14 +229,16 @@ async function confirmMe(id,button){
  catch(e){notes={[id]:e.message};draw();return false}
  finally{button.disabled=false;button.textContent=old}
 }
-const why={blocked:'ecobee has paused logins to this account after too many tries. Wait a few hours, or reset the password at ecobee.com.',robot:'ecobee wants a robot check that MHome can’t do. Your password may be fine.',refused:'ecobee turned away MHome’s server. Your password may be fine.',login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',token:'LG didn’t accept that token. Copy it again, or make a new one.',terms:'LG wants you to accept its terms first. Open the ThinQ app, accept them, then try again.',permission:'That token can’t view your appliances. Make a new one with the viewing permissions ticked.',country:'LG doesn’t offer this in your country.',limit:'LG is limiting requests right now. Wait an hour, then try again.',none:'LG didn’t list a washer, dryer or refrigerator. Check that the token can view all devices, and that you used the same LG account as the ThinQ app.',render:'Delete its email and password in Render first.'}
+const why={blocked:'ecobee has paused logins to this account after too many tries. Wait a few hours, or reset the password at ecobee.com.',robot:'ecobee wants a robot check that MHome can’t do. Your password may be fine.',refused:'ecobee turned away MHome’s server. Your password may be fine.',login:'That email or password wasn’t accepted. Check it before trying again.',empty:'Enter your email and password.',method:'This account asks for a second step that MHome can’t use.',prompt:'ecobee wants you to accept something first. Log in at ecobee.com, then try again.',wait:'Please wait before trying again.',expired:'That code has expired. Start again.',code:'That code didn’t work. Check it and try again.',token:'LG didn’t accept that token. Copy it again, or make a new one.',terms:'LG wants you to accept its terms first. Open the ThinQ app, accept them, then try again.',permission:'That token can’t view your appliances. Make a new one with the viewing permissions ticked.',country:'LG doesn’t offer this in your country.',limit:'LG is limiting requests right now. Wait an hour, then try again.',none:'LG didn’t list a washer, dryer or refrigerator. Check that the token can view all devices, and that you used the same LG account as the ThinQ app.',render:'Delete the old copy in Render first.'}
 async function sendLogin(id,body,form){
  log.busy=true;notes={}
- const told={ecobee:'If you’re concerned, change your ecobee password too.',sense:'MHome also asked Sense to log it out, but Sense doesn’t confirm that. If you’re concerned, change your Sense password too.',rheem:'MHome also asked Rheem to log it out, but Rheem doesn’t confirm that. If you’re concerned, change your Rheem password too.',lg:'To finish, delete the MHome token on LG’s token page: connect-pat.lgthinq.com.',govee:'To turn off the key itself, apply for a new one in the Govee Home app.'}[id]
+ const told={ecobee:'If you’re concerned, change your ecobee password too.',sense:'MHome also asked Sense to log it out, but Sense doesn’t confirm that. If you’re concerned, change your Sense password too.',rheem:'MHome also asked Rheem to log it out, but Rheem doesn’t confirm that. If you’re concerned, change your Rheem password too.',lg:'To finish, delete the MHome token on LG’s token page: connect-pat.lgthinq.com.',govee:'To turn off the key itself, apply for a new one in the Govee Home app.',unifi:'To turn off the key itself, delete it at unifi.ui.com.',mocreo:'To turn off the key itself, delete it at app.mocreo.com, under Integrations, API Keys.',lights:'To turn off the key itself, reset the Access Secret of your project at platform.tuya.com.'}[id]
  for(const n of form.elements)n.disabled=true
  const r=await reach('/login',{method:'POST',body:JSON.stringify({service:id,confirm:proof.token,...body})}), result=r.data&&r.data.result, code=result==='text'||result==='app'
  log={id:code||result==='code'||result!=='ok'&&result!=='confirm'&&body.step==='login'?id:'',step:code?result:result==='code'?log.step:'form',busy:false}
- const said=id==='govee'&&{token:'Govee didn’t accept that key. Copy it again from Govee’s email.',none:'Govee didn’t list any lights that MHome can use. Lights that only use Bluetooth don’t work.',limit:'Govee is limiting requests right now. Try again tomorrow.'}[result]
+ const said=({unifi:{token:'UniFi didn’t accept that key. Copy it again, or make a new one.',none:'That key works, but UniFi didn’t list a home for it. Use the account that owns your gateway.'},
+ mocreo:{token:'Mocreo didn’t accept that key. Copy it again, or make a new one.',home:'Mocreo didn’t find that home. Check the Home ID.',none:'That works, but Mocreo didn’t list any temperature sensors in that home.'},
+ lights:{token:'Tuya didn’t accept that Access ID and Access Secret. Copy both again.',access:'The key works, but Tuya wouldn’t list your lights. Your free plan may have ended, or your Smart Life account isn’t linked to the project.',none:'The key works, but Tuya didn’t list any lights. Check that your Smart Life account is linked to the project.'}}[id]||{})[result]||id==='govee'&&{token:'Govee didn’t accept that key. Copy it again from Govee’s email.',none:'Govee didn’t list any lights that MHome can use. Lights that only use Bluetooth don’t work.',limit:'Govee is limiting requests right now. Try again tomorrow.'}[result]
  notes={[id]:said||(result==='confirm'?'Confirm it’s you, then try again.':result==='ended'?'Disconnected. '+kinds[id].name+' ended MHome’s access too.':result==='ok'?(body.step==='disconnect'?'Disconnected. MHome’s saved copy is deleted. '+told:keyed[id]?'Connected.':'Connected. Your password was not saved.'):code?'':r.status===403?'Only the owner can do this.':why[result]||'Couldn’t log in right now. Try again later.')}
  if(result==='confirm'){proof={token:'',until:0};data.confirmed=false}
  if(result==='ok'||result==='ended')await load();else draw()
@@ -254,13 +258,17 @@ function loginSetup(box,id,k,s){
  }else if(log.id===id&&keyed[id]){
  const steps=make('ol'), link=make('a','LG’s token page');link.href='https://connect-pat.lgthinq.com';link.target='_blank';link.rel='noopener noreferrer'
  if(id==='govee')steps.append(make('li','In the Govee Home app, open your profile and tap the gear icon.'),make('li','Tap Apply for API Key and fill in the form. A new key turns off any older one.'),make('li','Copy the key from Govee’s email and paste it below.'))
+ else if(id==='unifi')steps.append(make('li','Open unifi.ui.com and log in with the account that owns your gateway.'),make('li','Find API Keys and create a key named MHome.'),make('li','Copy the key and paste it below. UniFi shows it only once.'))
+ else if(id==='mocreo')steps.append(make('li','Open app.mocreo.com and go to Integrations, then API Keys.'),make('li','Create a Read-only key and copy it. Mocreo shows it only once.'),make('li','Paste it below with your Home ID, the long code in the address when your home is open.'))
+ else if(id==='lights')steps.append(make('li','Open platform.tuya.com, then Cloud, and open your project.'),make('li','On Overview, copy the Access ID and Access Secret into the boxes below.'))
  else{const first=make('li');first.append('Open ',link,' and log in with the account you use in the ThinQ app.')
  steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))}
  box.append(steps)
+ const extra=second[id]&&field('loginExtra',second[id][1],{type:'text',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:64,required:true})
  const pat=field('loginEmail',keyed[id],{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
- box.append(make('p',id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights, turn them on or off, and change their colors and effects.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
+ box.append(make('p',id==='unifi'||id==='mocreo'?'The key is kept encrypted. MHome uses it only to read.':id==='lights'?'The key is kept encrypted. MHome uses it only to see your lights and turn them on or off. The lights you chose stay as they are.':id==='govee'?'The key is kept encrypted. MHome uses it only to see your lights, turn them on or off, and change their colors and effects.':'The token is kept encrypted, and you can delete it on LG’s page at any time.'))
  go.textContent='Connect'
- form.onsubmit=e=>{e.preventDefault();const body={step:'login',token:pat.value};pat.value='';sendLogin(id,body,form)}
+ form.onsubmit=e=>{e.preventDefault();const body={step:'login',token:pat.value};if(extra)body[second[id][0]]=extra.value;pat.value='';sendLogin(id,body,form)}
  form.append(go,stop);box.append(form)
  }else if(log.id===id){
  box.append(make('p','Use your '+k.name+' login. MHome uses it once to connect and doesn’t save the password.'+(id==='ecobee'?' ecobee may text you a code.':'')))
@@ -271,12 +279,14 @@ function loginSetup(box,id,k,s){
  form.append(go,stop);box.append(form)
  }else{
  const again=s.state!=='off'
- go.type='button';go.textContent=(again?'Log in again':'Connect '+k.name);if(good.includes(s.state))go.className='go plain'
+ go.type='button';go.textContent=again?keyed[id]?id==='lg'?'Replace token':'Replace key':'Log in again':'Connect '+k.name;if(good.includes(s.state))go.className='go plain'
  go.onclick=async()=>{if(!await confirmMe(id,go))return;log={id,step:'form',busy:false};notes={};draw();el('loginEmail').focus()}
+ const old=s.render&&keyed[id]&&make('p',!s.since?'MHome hasn’t saved its own copy yet, so keep '+k.keys+' in Render for now.':isGood(id,s)&&!s.old?'Saved and working. You can now delete '+k.keys+' in Render.':'Saved, but '+k.name+' isn’t connected right now. Keep '+k.keys+' in Render until it is.','note')
  // Passkeys don’t work inside the app’s own pages, so the app opens its login sheet instead.
  if(inApp&&!isConfirmed()){
  const link=make('a','Confirm with Face ID','go confirm');link.href='./login.html';link.target='_top'
- box.append(make('p','To '+(again?'log in again or disconnect':'connect')+', first confirm it’s you. MHome then opens Home. Come back here within 15 minutes.'),link)
+ box.append(make('p','To '+(again?(keyed[id]?'replace the '+(id==='lg'?'token':'key'):'log in again')+(s.render?'':' or disconnect'):'connect')+', first confirm it’s you. MHome then opens Home. Come back here within 15 minutes.'),link)
+ if(old)box.append(old)
  if(notes[id]){const n=make('p',notes[id]);n.setAttribute('role','status');box.append(n)}
  return
  }
@@ -287,7 +297,8 @@ function loginSetup(box,id,k,s){
  form.append(stop)
  }
  box.append(form)
- if(s.render)box.append(make('p',s.since?'Your password is still in Render, but only as a backup. '+(id==='rheem'?'If this still says '+day(s.since)+' in a week, the connection is lasting and':'If this still says '+day(s.since)+' tomorrow,')+' you can delete '+k.keys+' there.':'MHome hasn’t saved a connection yet, so keep the login in Render for now.','note'))
+ if(old)box.append(old)
+ else if(s.render)box.append(make('p',s.since?'Your password is still in Render, but only as a backup. '+(id==='rheem'?'If this still says '+day(s.since)+' in a week, the connection is lasting and':'If this still says '+day(s.since)+' tomorrow,')+' you can delete '+k.keys+' there.':'MHome hasn’t saved a connection yet, so keep the login in Render for now.','note'))
  else if(id==='rheem'&&again)box.append(make('p','If Rheem ever ends the connection, you’ll need to log in here again.','note'))
  }
  if(notes[id]){const n=make('p',notes[id]);n.setAttribute('role','status');box.append(n)}
@@ -315,15 +326,14 @@ function draw(){
  t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
  sum.append(icon,t,make('span',isGood(id,s)&&renewSoon(s)?'Renew soon':label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)&&!renewSoon(s)?'':' bad')))
  const facts=[...(s.old?[['Last read',when(s.old)+'. '+k.name+' isn’t answering right now, so MHome is trying again.']]:[]),['Updates',k.every],['MHome sees',k.sees],['MHome can',k.can]]
- if(data.owner)facts.push(keyed[id]?[keyed[id],'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
- if(data.owner&&s.since)facts.push(['Connected',day(s.since)])
+ if(data.owner)facts.push(keyed[id]?['Key',s.render?s.since?'Kept encrypted, with an old copy in Render':'Still only in Render':s.state==='off'?'None saved':'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
+ if(data.owner&&s.since)facts.push([k.keys&&keyed[id]?'Saved':'Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
  box.append(dl,make('p',k.safe,'safe'))
  if(id==='lights'&&data.owner&&s.state!=='off'){if(s.ends)planBox(box,s);lightPicker(box)}
  if(id==='fans')fansSetup(box)
  if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)
  if(logins.includes(id)&&data.owner)loginSetup(box,id,k,s)
- if(data.owner&&k.keys&&!logins.includes(id))box.append(make('p','To change the login: in Render, open Environment, edit '+k.keys+', then save.','note'))
  d.append(sum,box);rows.push(d)
  }
  el('services').replaceChildren(...rows)

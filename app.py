@@ -34,8 +34,44 @@ import logins
 from sense_energy.sense_exceptions import SenseMFARequiredException
 vault = logins.Vault(lambda *a:db(*a))
 
+# These connect with a key the owner makes. The keys used to be kept in Render, under these names.
+RENDER_KEYS = {"unifi":("UNIFI_API_KEY",),"mocreo":("MOCREO_API_KEY","MOCREO_ASSET_ID"),"lights":("TUYA_LIGHTS",)}
+copy_lock, copy_tried = threading.Lock(), {}
+
+def render_key(name):
+    """The copy in Render, or None if it isn't there or isn't complete."""
+    values=[(os.getenv(k) or "").strip() for k in RENDER_KEYS[name]]
+    if not all(values): return None
+    if name=="unifi": return values[0]
+    if name=="mocreo": return {"key":values[0],"home":values[1]}
+    try: cfg=json.loads(values[0])
+    except ValueError: return None
+    whole=isinstance(cfg,dict) and isinstance(cfg.get("lights"),dict) and all(isinstance(cfg.get(k),str) for k in ("client","secret"))
+    return cfg if whole else None
+
+def service_key(name):
+    """The saved key. One that is still only in Render is copied into the encrypted store first."""
+    backup=render_key(name)
+    try:
+        saved=vault.token(name)
+        if saved or not backup: return saved
+        copy_key(name,backup)
+    except Exception as error:
+        print("Saved key",name,type(error).__name__,flush=True)
+        if not backup: raise
+    return backup
+
+def copy_key(name, backup):
+    with copy_lock:
+        if time.monotonic()-copy_tried.get(name,-999)<60: return
+        copy_tried[name]=time.monotonic()
+        vault.save(name,backup,True)
+        # Read it back, so the owner is never told to delete the only good copy.
+        print("Key copied from Render",name,vault.token(name,True)==backup,flush=True)
+
 def in_render(name):
-    """Whether a password is still kept in Render, from before MHome could do without one."""
+    """Whether a password or key is still kept in Render, from before MHome could do without it."""
+    if name in RENDER_KEYS: return any(os.getenv(k) for k in RENDER_KEYS[name])
     return bool(os.getenv(name.upper()+"_EMAIL") and os.getenv(name.upper()+"_PASSWORD"))
 
 def saved_login(name, fresh=False):
@@ -47,6 +83,9 @@ def saved_login(name, fresh=False):
         raise
 
 def set_up(name):
+    if name in RENDER_KEYS:
+        try: return bool(service_key(name)) or vault.record(name) is not None
+        except Exception: return True
     if in_render(name): return True
     try: return vault.record(name) is not None
     except Exception: return True
@@ -179,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.12.0"
+VERSION = "1.13.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -228,7 +267,7 @@ def connections():
             lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
-        "lights":service(bool(os.getenv("TUYA_LIGHTS")),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
+        "lights":service(set_up("lights"),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
                          total=len(lights),known=sum(x["on"] is not None for x in lights),live=connected.is_set()),
         "fans":service(bool(fans),{"state":"ok"},total=len(fans.get("list") or []),seen=fans.get("seen")),
     }
@@ -428,7 +467,7 @@ def handle(env,start):
     if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     govee_state=govee_live.get(1) if set_up("govee") else None
-    return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
+    return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"smart":set_up("lights"),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
@@ -496,6 +535,8 @@ lamp_good = {"at":float("-inf"),"misses":0}
 switched = []
 
 class LightDenied(ValueError): pass
+class LightRefused(ValueError):
+    """Tuya answered, but said no."""
 
 def tuya_get(cfg, path, token="", command=None):
     # Everything is a GET except the one on or off command sent by switch_light.
@@ -513,7 +554,7 @@ def tuya_get(cfg, path, token="", command=None):
     if not data.get("success"):
         print("Lighting API", "status" if token else "auth",str(data.get("code"))[:8],flush=True)
         if command and data.get("code")==1106: raise LightDenied()
-        raise ValueError("Unavailable")
+        raise LightRefused(data.get("code"))
     return data["result"]
 
 def lamp_code(row):
@@ -525,14 +566,15 @@ def lamp_state(row):
     code = lamp_code(row)
     return next(x["value"] for x in row["status"] if x["code"]==code) if code else None
 
-# The owner can choose the lights in Settings. Until then the ones in TUYA_LIGHTS are used.
+# The owner can choose the lights in Settings. Until then the ones saved with the key are used.
 LIGHT_KINDS = {"kg","tgkg","tgq","dj","dd","dc","xdd","fwd","tyndj"}
 MAX_LIGHTS = 10
 lamps_key = "mhome:lights:v1"
 lamps_chosen = {"value":None,"tried":-999}
 
 def lamp_config():
-    cfg=json.loads(os.environ["TUYA_LIGHTS"])
+    cfg=dict(service_key("lights") or {})
+    if not cfg: raise ValueError("No key")
     now=time.monotonic()
     if lamps_chosen["value"] is None and now-lamps_chosen["tried"]>60:
         lamps_chosen["tried"]=now
@@ -550,7 +592,7 @@ plan_saved = {"value":None,"tried":-999}
 
 def plan_end():
     """The day the free plan ends, or "" if that can't be read right now."""
-    if not os.getenv("TUYA_LIGHTS"): return ""
+    if not set_up("lights"): return ""
     now=time.monotonic()
     if plan_saved["value"] is None and now-plan_saved["tried"]>60:
         plan_saved["tried"]=now
@@ -576,16 +618,19 @@ def linked_lights():
     light_data()
     with lamp_lock:
         cfg=lamp_config()
-        found,after={},""
-        for _ in range(6):
-            page=tuya_get(cfg,"/v1.0/iot-01/associated-users/devices?"+("last_row_key="+quote(after,safe="")+"&" if after else "")+"size=50",tuya_token)
-            for row in page.get("devices") or []:
-                ident=str(row.get("id",""))
-                if row.get("category") in LIGHT_KINDS and re.fullmatch("[a-zA-Z0-9]{18,26}",ident) and lamp_code(dict(row,online=True)):
-                    found[ident]={"name":" ".join(str(row.get("name") or "Light").split())[:30],"online":row.get("online") is not False}
-            after=page.get("last_row_key") or ""
-            if not page.get("has_more") or not after: break
-        return cfg["lights"],found
+        return cfg["lights"],account_lights(cfg,tuya_token)
+
+def account_lights(cfg, token):
+    found,after={},""
+    for _ in range(6):
+        page=tuya_get(cfg,"/v1.0/iot-01/associated-users/devices?"+("last_row_key="+quote(after,safe="")+"&" if after else "")+"size=50",token)
+        for row in page.get("devices") or []:
+            ident=str(row.get("id",""))
+            if row.get("category") in LIGHT_KINDS and re.fullmatch("[a-zA-Z0-9]{18,26}",ident) and lamp_code(dict(row,online=True)):
+                found[ident]={"name":" ".join(str(row.get("name") or "Light").split())[:30],"online":row.get("online") is not False}
+        after=page.get("last_row_key") or ""
+        if not page.get("has_more") or not after: break
+    return found
 
 def light_choices(key):
     try: chosen,found=linked_lights()
@@ -656,7 +701,10 @@ def light_data():
         if now<lamp_next: return lamp_cache
         # Only what the last good reading and later alerts said, by light.
         before={i:x["on"] for i,x in zip(lamp_ids,lamp_cache)} if len(lamp_ids)==len(lamp_cache) else {}
-        lamp_cache=[]
+        lamp_cache,lights=[],{}
+        if not set_up("lights"):
+            lamp_next=now+30
+            return lamp_cache
         # Check less often only while alerts are really arriving, not just because the line is open.
         lamp_next=now+(600 if connected.is_set() and now-alert_heard<86400 else 150)
         try:
@@ -916,12 +964,14 @@ def water_page():
     return {"live":live,"usage":{"state":"loading" if live["state"]=="loading" else "unavailable"}}
 
 def unifi_ready():
-    return bool(os.getenv("UNIFI_API_KEY"))
+    return set_up("unifi")
 
-def unifi_get(path, params=None):
+def unifi_get(path, params=None, key=None):
+    using=key or service_key("unifi")
+    if not using: raise UnifiKey()
     response = requests.get(UNIFI_API+path,params=params,timeout=8,allow_redirects=False,
-                            headers={"X-API-Key":os.environ["UNIFI_API_KEY"].strip(),"Accept":"application/json"})
-    if response.status_code==401: raise UnifiKey()
+                            headers={"X-API-Key":using,"Accept":"application/json"})
+    if response.status_code==401 or key and response.status_code==403: raise UnifiKey()
     if response.status_code!=200: raise ValueError("Unavailable")
     return response.json()
 
@@ -1045,7 +1095,7 @@ MOCREO_API = "https://api.mocreo.com/v1/assets/"
 class MocreoKey(UnifiKey): pass
 
 def mocreo_ready():
-    return bool(os.getenv("MOCREO_API_KEY") and os.getenv("MOCREO_ASSET_ID"))
+    return set_up("mocreo")
 
 def sensor_state(row):
     attributes, values = row.get("attributes") or {}, row.get("properties") or {}
@@ -1065,12 +1115,14 @@ def sensor_state(row):
             "age":max(0,round((time.time()-seen)/60)) if seen else None,
             "battery":battery,"online":attributes.get("online") is not False}
 
-def read_mocreo():
-    asset=os.environ["MOCREO_ASSET_ID"].strip()
-    if not re.fullmatch("[A-Za-z0-9_-]{6,64}",asset): raise MocreoKey()
+def read_mocreo(new=None):
+    saved=new or service_key("mocreo")
+    if not saved: raise MocreoKey()
+    asset=saved["home"]
+    if not re.fullmatch("[A-Za-z0-9_-]{6,64}",asset): raise MocreoKey("home")
     response=requests.get(MOCREO_API+asset+"/devices",timeout=8,allow_redirects=False,
-                          headers={"X-API-Key":os.environ["MOCREO_API_KEY"].strip(),"Accept":"application/json"})
-    if response.status_code in (400,401,403,404): raise MocreoKey()
+                          headers={"X-API-Key":saved["key"],"Accept":"application/json"})
+    if response.status_code in (400,401,403,404): raise MocreoKey("token" if response.status_code in (401,403) else "home")
     if response.status_code!=200: raise ValueError("Unavailable")
     data=response.json()
     if not data.get("success"): raise ValueError("Unavailable")
@@ -1124,17 +1176,18 @@ def all_lights():
     return lamp_cache+govee_lights.list()
 
 # Logging in from Settings. The email and password are used once and never saved or written to the log.
-LOGINS = ("sense","rheem","ecobee","lg","govee")
+LOGINS = ("sense","rheem","ecobee","lg","govee","unifi","mocreo","lights")
 sense_waiting = {}
 
 def login_facts(name):
-    try: since=(vault.record(name) or {}).get("since")
+    # Look again while a copy is in Render, because the owner may be about to delete that one.
+    try: since=(vault.record(name,name in RENDER_KEYS and in_render(name)) or {}).get("since")
     except Exception: since=None
     return {"since":since or None,"render":in_render(name)}
 
 def reread(name):
     """Take a new reading now instead of waiting for the next turn."""
-    global client, next_read, rheem_token, rheem_cache, rheem_next, rheem_misses
+    global client, next_read, rheem_token, rheem_cache, rheem_next, rheem_misses, local_retry
     if name=="sense":
         with lock:
             client,next_read=None,0
@@ -1149,10 +1202,82 @@ def reread(name):
             rheem_good["value"]=None
         water_days.clear()
         water_usage.drop()
+    elif name=="lights": reread_lights()
+    elif name=="unifi":
+        readers=(unifi_live,unifi_clients,*unifi_history.values())
+        for part in readers:
+            if part.busy: part.idle.wait(5)
+        with unifi_lock:
+            unifi_home.clear()
+            unifi_local.clear()
+        local_retry=0
+        for part in readers: part.drop()
+    elif name=="mocreo":
+        if mocreo_live.busy: mocreo_live.idle.wait(5)
+        mocreo_live.drop()
     else:
         live={"lg":lg_live,"govee":govee_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
         live.drop()
+
+def reread_lights():
+    global lamp_cache, lamp_next, tuya_token, token_until, status_only
+    with lamp_lock:
+        lamp_cache,lamp_next,tuya_token,token_until,status_only=[],0,"",0,False
+        lamp_ids.clear()
+        lamp_codes.clear()
+        lamp_times.clear()
+        lamp_good.update(at=float("-inf"),misses=0)
+        lamps_chosen.update(value=None,tried=-999)
+    # The alert channel belongs to the old key, so open it again with the new one.
+    rekeyed.set()
+    if channel["ws"]: channel["ws"].close()
+    start_channel()
+    light_data()
+    announce()
+
+def connect_key(name, ask):
+    """Try a new key, and save it only if it works. Returns what the owner should see."""
+    def typed(field, most=300):
+        value=ask.get(field)
+        value=value.strip() if isinstance(value,str) else ""
+        return value if re.fullmatch("[!-~]{4,%d}"%most,value) else ""
+    key=typed("token")
+    if not key: return "token"
+    if name=="unifi":
+        try: sites=unifi_get("/v1/sites",key=key)["data"]
+        except UnifiKey: return "token"
+        if not any(s.get("hostId") for s in sites): return "none"
+        vault.save(name,key,True)
+    elif name=="mocreo":
+        home=typed("home",64)
+        if not home: return "home"
+        try: found=read_mocreo({"key":key,"home":home})["list"]
+        except MocreoKey as error: return str(error)
+        if not found: return "none"
+        vault.save(name,{"key":key,"home":home},True)
+    else:
+        client=typed("client",64)
+        if not client: return "token"
+        cfg={"client":client,"secret":key}
+        try: token=tuya_get(cfg,"/v1.0/token?grant_type=1")["access_token"]
+        except LightRefused: return "token"
+        try: found=account_lights(cfg,token)
+        except LightRefused: return "access"
+        if not found: return "none"
+        try:
+            with lamp_lock: now=lamp_config()["lights"]
+        except Exception: now={}
+        # Keep the owner's lights and names. A different account starts with its first few lights.
+        kept={i:n for i,n in now.items() if i in found}
+        if not kept:
+            for ident,light in sorted(found.items(),key=lambda x:x[1]["name"].lower())[:MAX_LIGHTS]:
+                label,n=light["name"],2
+                while label in kept.values(): label,n=light["name"][:26]+" "+str(n),n+1
+                kept[ident]=label
+        vault.save(name,dict(cfg,lights=kept),True)
+        if kept!=now: db("HDEL",lamps_key,"home")
+    return "ok"
 
 def login_sense(email, password):
     try: sense_with_password(email,password)
@@ -1187,6 +1312,9 @@ def login_step(ask):
             if not isinstance(token,str) or not token.strip(): return "token"
             if not vault.allowed(name): return "wait"
             result=(lg if name=="lg" else govee_lights).connect(token)
+        elif step=="login" and name in RENDER_KEYS:
+            if not vault.allowed(name): return "wait"
+            result=connect_key(name,ask)
         elif step=="login":
             email,password=ask.get("email"),ask.get("password")
             if not all(isinstance(v,str) and 0<len(v)<=200 for v in (email,password)) or "@" not in email: return "empty"
@@ -1207,6 +1335,9 @@ def login_step(ask):
             if name=="ecobee": ended=thermostats.forget()
             elif name=="lg": lg.forget()
             elif name=="govee": govee_lights.forget()
+            elif name in RENDER_KEYS:
+                vault.forget(name)
+                if name=="lights": db("HDEL",lamps_key,"home")
             else:
                 end_login(name)
                 vault.forget(name)
@@ -1350,8 +1481,22 @@ def use_alert(ident, values):
     print('Light alert used',flush=True)
     return True
 
+channel, rekeyed = {"ws":None}, threading.Event()
+
 def watch_lights():
-    cfg=json.loads(os.environ['TUYA_LIGHTS'])
+    while True:
+        try:
+            cfg=service_key('lights')
+            if cfg: listen(cfg)
+        except Exception as e:
+            print('Light channel retry',type(e).__name__,flush=True)
+        channel['ws']=None
+        connected.clear()
+        # A new key is used right away.
+        rekeyed.wait(30)
+        rekeyed.clear()
+
+def listen(cfg):
     client=cfg['client']
     def md5(s):
         return hashlib.md5(s.encode()).hexdigest()
@@ -1359,6 +1504,8 @@ def watch_lights():
     url=('wss://mqe.tuyaus.com:8285/ws/v2/consumer/persistent/'+client+
          '/out/event/'+client+'-sub?ackTimeoutMillis=3000&subscriptionType=Failover')
     def opened(ws):
+        # The key may have been replaced while this was connecting.
+        if service_key('lights')!=cfg: return ws.close()
         connected.set()
         print('Light channel connected',flush=True)
     def message(ws,raw):
@@ -1375,15 +1522,9 @@ def watch_lights():
                 if not used: dirty.set()
     def failed(ws,e):
         print('Light channel issue',type(e).__name__,getattr(e,'status_code',None),flush=True)
-    while True:
-        try:
-            ws=WebSocketApp(url,header={'username':client,'password':password},
-                            on_open=opened,on_message=message,on_error=failed)
-            ws.run_forever(ping_interval=30,ping_timeout=10,sslopt={'ca_certs':certifi.where()})
-        except Exception as e:
-            print('Light channel retry',type(e).__name__,flush=True)
-        connected.clear()
-        time.sleep(30)
+    ws=channel['ws']=WebSocketApp(url,header={'username':client,'password':password},
+                                  on_open=opened,on_message=message,on_error=failed)
+    ws.run_forever(ping_interval=30,ping_timeout=10,sslopt={'ca_certs':certifi.where()})
 
 def refresh_events():
     global lamp_next
@@ -1408,7 +1549,7 @@ def refresh_events():
 
 def start_channel():
     with changed:
-        if started.is_set() or not os.getenv("TUYA_LIGHTS"): return
+        if started.is_set() or not set_up("lights"): return
         started.set()
         for fn in (watch_lights,refresh_events):
             threading.Thread(target=fn,daemon=True).start()
