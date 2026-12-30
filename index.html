@@ -33,9 +33,9 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
 #landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #start,.guest #lights,.guest section{display:none}.guest main{height:30vw}
 #temps,#lg{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],#lg[hidden],.guest #temps,.guest #lg{display:none}.night #temps,.night #lg{background:#1b3043}.stale #temps,.stale #lg{opacity:.5}
-.temp{min-width:0}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
+.temp{min-width:0}.temp.linked:after{right:0;top:-.5vw}.temp.linked h3{padding-right:1.8vw}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
-@media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp b{margin:3px 0}}
+@media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp.linked:after{right:0;top:-5px;font-size:24px}.temp.linked h3{padding-right:16px}.temp b{margin:3px 0}}
 #net{position:relative;flex:none;display:grid;place-items:center;width:4.4vw;height:4.4vw;border-radius:50%;color:inherit;border:1px solid currentColor}#net svg{position:static;width:2.5vw;height:2.5vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:0;width:26%;height:26%;border-radius:50%;background:#d92d20}.app #net{display:none}
 #renew{display:flex;align-items:center;gap:1.2vw;background:#fff3d6;color:#4d3500;border-radius:1.3vw;padding:.8vw 1.4vw;margin-bottom:1.2vw}#renew[hidden],.guest #renew{display:none}#renew div{flex:1;min-width:0}#renew b{margin:0;font-size:1.6vw}#renew p{margin:.2vw 0 0;font-size:1.3vw}#renew button{flex:none;min-height:44px;font-size:1.3vw;padding:.7vw 1.4vw}#renew .quiet{background:none}.night #renew{background:#40320f;color:#ffe7b0}
 @media(max-width:760px) and (orientation:portrait){#renew{flex-wrap:wrap;gap:10px;border-radius:15px;padding:14px;margin-bottom:12px}#renew div{flex:1 0 100%}#renew b{font-size:17px}#renew p{font-size:15px;margin-top:3px}#renew button{font-size:15px;padding:10px 18px}}
@@ -396,6 +396,10 @@ function drawTemps(r){
  const note=tile.querySelector('span')
  note.textContent=s.note||[s.online?shown?'':'No reading':'Offline',s.seen?(shown&&!old?'Read ':'Last read ')+readAt(s.seen):'',old?(age<120?age+' min':Math.floor(age/60)+' hours')+' ago':'',shown&&Number.isFinite(s.humidity)?s.humidity+'% humidity':'',low?'Battery '+Math.round(s.battery)+'%':''].filter(Boolean).join(' · ')||'Current reading'
  note.classList.toggle('warn',!s.note&&(!shown||low||old))
+ if(s.id){
+ const link=document.createElement('a');link.href='./temps.html#'+s.id;link.setAttribute('aria-label','Open '+s.name+' temperature history')
+ link.onclick=e=>{e.preventDefault();openMarked('temps',s.id)};tile.classList.add('linked');tile.append(link)
+ }
  box.appendChild(tile)
  }
 }
@@ -508,7 +512,7 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-const pages={energy:'Energy',water:'Water heater',climate:'ecobee',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light'}
+const pages={energy:'Energy',water:'Water heater',climate:'ecobee',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light',temps:'Temperatures'}
 // The app draws its own bar at the bottom. It needs to know what is open.
 const appBar=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.page
 let openNow='home'
@@ -529,7 +533,8 @@ function openOver(link,page){
 }
 openOver(el('net'),'settings')
 // The name stays in the page address after the #, which is never sent anywhere.
-function openLight(name){const mark='#'+encodeURIComponent(name);if(active||appBar)openPage('govee',mark);else location.href='./govee.html'+mark}
+function openMarked(page,name){const mark='#'+encodeURIComponent(name);if(active||appBar)openPage(page,mark);else location.href='./'+page+'.html'+mark}
+function openLight(name){openMarked('govee',name)}
 for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['climateCard','climate','ecobee'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')

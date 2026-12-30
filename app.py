@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.13.1"
+VERSION = "1.14.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -310,7 +310,7 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
-ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def application(env,start):
@@ -408,7 +408,7 @@ def handle(env,start):
         if not master and ask.get("step") in ("login","code","disconnect") and not confirmed(key,token,ask.get("confirm")):
             return reply("200 OK",{"result":"confirm"})
         return reply("200 OK",{"result":login_step(ask)})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/connections"):
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/temps","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -451,6 +451,7 @@ def handle(env,start):
     if path=="/water": return reply("200 OK",water_page())
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/climate": return reply("200 OK",{"climate":climate_live.get(12) if set_up("ecobee") else {"state":"off"}})
+    if path=="/temps": return reply("200 OK",temps_page(env.get("QUERY_STRING","")))
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
     if path=="/connections":
@@ -1120,23 +1121,116 @@ def sensor_state(row):
             "age":max(0,round((time.time()-seen)/60)) if seen else None,
             "battery":battery,"online":attributes.get("online") is not False}
 
-def read_mocreo(new=None):
-    saved=new or service_key("mocreo")
+def mocreo_get(saved, path, params=None):
     if not saved: raise MocreoKey()
     asset=saved["home"]
     if not re.fullmatch("[A-Za-z0-9_-]{6,64}",asset): raise MocreoKey("home")
-    response=requests.get(MOCREO_API+asset+"/devices",timeout=8,allow_redirects=False,
+    response=requests.get(MOCREO_API+asset+"/devices"+path,params=params,timeout=8,allow_redirects=False,
                           headers={"X-API-Key":saved["key"],"Accept":"application/json"})
     if response.status_code in (400,401,403,404): raise MocreoKey("token" if response.status_code in (401,403) else "home")
     if response.status_code!=200: raise ValueError("Unavailable")
     data=response.json()
     if not data.get("success"): raise ValueError("Unavailable")
+    return data["result"]
+
+mocreo_found = {}
+
+def read_mocreo(new=None):
+    saved=new or service_key("mocreo")
+    result=mocreo_get(saved,"")
     # Leave out hubs and sensors that don't measure temperature, such as leak sensors.
-    rows=[r for r in data["result"] if r.get("type")!="HUB" and "temperature" in (r.get("properties") or {})]
+    rows=[r for r in result if r.get("type")!="HUB" and "temperature" in (r.get("properties") or {})]
     print("Mocreo sensors",len(rows),flush=True)
-    return {"state":"ok","list":sorted((sensor_state(r) for r in rows),key=lambda s:s["name"].lower())[:24]}
+    # Pages get a code made from the sensor's hardware ID, never the ID itself.
+    found,states={},[]
+    for r in rows:
+        state=sensor_state(r)
+        if r.get("id"):
+            state["id"]=hashlib.sha256((saved["key"]+str(r["id"])).encode()).hexdigest()[:12]
+            found[state["id"]]=r
+        states.append(state)
+    if not new:
+        mocreo_found.update(found)
+        for gone in set(mocreo_found)-set(found): mocreo_found.pop(gone,None)
+    return {"state":"ok","list":sorted(states,key=lambda s:s["name"].lower())[:24]}
 
 mocreo_live = Background("Mocreo",read_mocreo,120)
+
+# How far back each view goes, the size of each step for Mocreo and in seconds, and how often to read again.
+MOCREO_RANGES = {"day":(86400,"15m",900,300),"week":(7*86400,"1h",3600,900),
+                 "month":(30*86400,"6h",21600,1800),"year":(365*86400,"1d",86400,3600)}
+mocreo_history, mocreo_signal = {}, {}
+
+def mocreo_series(row, field, span):
+    """Average, lowest and highest for each step, oldest first."""
+    back,window,step,_=MOCREO_RANGES[span]
+    now=int(time.time())
+    data=mocreo_get(service_key("mocreo"),"/"+quote(str(row["id"]),safe="")+"/history",
+                    {"from":(now-back)*1000,"to":now*1000,"tz":HOME_ZONE,"field":field,
+                     "windowDuration":window,"aggregationsType":"mean,max,min"})
+    steps={}
+    for p in data.get("data") or []:
+        value,at,kind=number(p.get("value")),number(p.get("time")),p.get("aggregation")
+        if value is None or not at or kind not in ("mean","max","min"): continue
+        # The highest and lowest carry the moment they happened, so group by the step's own start.
+        try: start=round(datetime.fromisoformat(str(p.get("start")).replace("Z","+00:00")).timestamp())
+        except ValueError: start=int(at/1000)//step*step
+        steps.setdefault(start,{})[kind]=(value,round(at/1000))
+    return dict(sorted(steps.items()))
+
+def in_degrees(row, steps):
+    """How much to divide by. LS1 sensors may report hundredths here too, as they do for the current reading."""
+    if row.get("model")!="LS1": return 1
+    values=[v for s in steps.values() for v,_ in s.values()]
+    if any(abs(v)>150 for v in values): return 100
+    current=number((row.get("properties") or {}).get("temperature"))
+    last=next((s["mean"][0] for s in reversed(list(steps.values())) if "mean" in s),None)
+    if current is None or last is None: return 1
+    return 100 if abs(last/100-current/100)<abs(last-current/100) else 1
+
+def read_mocreo_history(ident, span):
+    row=mocreo_found.get(ident)
+    if not row: raise ValueError("Unavailable")
+    warm=mocreo_series(row,"temperature",span)
+    damp=mocreo_series(row,"humidity",span) if "humidity" in (row.get("properties") or {}) else {}
+    scale=in_degrees(row,warm)
+    def heat(pair):
+        if not pair or not -100<=pair[0]/scale<=150: return None
+        return round(pair[0]/scale*9/5+32,1)
+    def wet(pair): return round(pair[0]) if pair and 0<=pair[0]<=100 else None
+    ends={}
+    for kind,best in (("min",min),("max",max)):
+        known=[(heat(s[kind]),s[kind][1]) for s in warm.values() if heat(s.get(kind)) is not None]
+        ends[kind]=list(best(known,key=lambda k:k[0])) if known else None
+    return {"state":"ok","step":MOCREO_RANGES[span][2],"low":ends["min"],"high":ends["max"],
+            "points":[[t,*(heat(warm.get(t,{}).get(k)) for k in ("mean","min","max")),wet(damp.get(t,{}).get("mean"))]
+                      for t in sorted({*warm,*damp})]}
+
+def read_mocreo_signal(ident):
+    row=mocreo_found.get(ident)
+    if not row: raise ValueError("Unavailable")
+    known=[(number(g.get("signal")),str((g.get("deviceInfo") or {}).get("name") or "")[:40])
+           for g in mocreo_get(service_key("mocreo"),"/"+quote(str(row["id"]),safe="")+"/signal") or []]
+    known=[k for k in known if k[0] is not None and 0<=k[0]<=100]
+    best=max(known,default=(None,""),key=lambda k:k[0])
+    return {"state":"ok","signal":best[0],"hub":best[1]}
+
+def temps_page(query):
+    asked=dict(p.split("=",1) for p in query.split("&") if "=" in p)
+    span=asked.get("range") if asked.get("range") in MOCREO_RANGES else "day"
+    if not mocreo_ready(): return {"range":span,"live":{"state":"off"}}
+    live=mocreo_live.get(10)
+    sensor=next((s for s in live.get("list") or [] if s.get("id") and s["id"]==asked.get("sensor")),None)
+    row=mocreo_found.get(sensor["id"]) if sensor else None
+    if not row: return {"range":span,"live":live}
+    ident=sensor["id"]
+    history=mocreo_history.setdefault((ident,span),Background("Mocreo history",lambda:read_mocreo_history(ident,span),MOCREO_RANGES[span][3]))
+    signal=mocreo_signal.setdefault(ident,Background("Mocreo signal",lambda:read_mocreo_signal(ident),600))
+    # One after the other: Mocreo allows three requests at once.
+    past=history.get(12)
+    version=((row.get("attributes") or {}).get("version") or {}).get("systemVersion")
+    return {"range":span,"live":live,"sensor":ident,"history":past,"signal":signal.get(4),
+            "about":{"model":str(row.get("model") or "")[:20],"version":str(version or "")[:20]}}
 
 # ecobee asks apps not to read more often than every 3 minutes.
 import ecobee
@@ -1220,6 +1314,7 @@ def reread(name):
     elif name=="mocreo":
         if mocreo_live.busy: mocreo_live.idle.wait(5)
         mocreo_live.drop()
+        for kept in (mocreo_found,mocreo_history,mocreo_signal): kept.clear()
     else:
         live={"lg":lg_live,"govee":govee_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
