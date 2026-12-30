@@ -196,8 +196,8 @@ const panels={
  box.append(tools,rows(n))
  const ends=make('p',n>15?'Slide your finger along the blocks to paint. Each block is one spot on the roof.':can.spots?'Each block is 4 spots. '+(near&&near!=='ok'?problems[near]||problems.away:wifi()?'Looking for your lights on the home Wi-Fi…':'To paint all '+can.spots+' and add moving effects, open the newest MHome app on your home Wi-Fi.'):'Each block is one section.','note');box.append(ends)
  if(can.spots&&wifi()&&near&&near!=='ok')box.append(button('Look again',()=>{near='';drawPanel();look4()}))
- const ready=make('div',undefined,'chips');for(const [label,list] of sets){const b=button(label,()=>{mine=list;sketch(lay(list,pattern,n))}), i=make('i');i.style.background='linear-gradient(90deg,'+list.map((c,k)=>hex(c)+' '+100*k/list.length+'% '+100*(k+1)/list.length+'%').join(',')+')';b.prepend(i);ready.append(b)}
- const how=make('div',undefined,'chips');how.style.marginTop='10px';for(const [id,label] of patterns)how.append(button(label,()=>{pattern=id;sketch(lay(mine,id,n))},id===pattern))
+ const ready=make('div',undefined,'chips');for(const [label,list] of sets){const b=button(label,()=>{mine=list;sketch(made=lay(list,pattern,n))}), i=make('i');i.style.background='linear-gradient(90deg,'+list.map((c,k)=>hex(c)+' '+100*k/list.length+'% '+100*(k+1)/list.length+'%').join(',')+')';b.prepend(i);ready.append(b)}
+ const how=make('div',undefined,'chips');how.style.marginTop='10px';for(const [id,label] of patterns)how.append(button(label,()=>{pattern=id;mine=palette();sketch(made=lay(mine,id,n))},id===pattern))
  if(wide()){
  box.append(make('h3','Effect'));const cards=make('div',undefined,'cards')
  for(const [id,path] of Object.entries(effects)){const b=button(id==='still'?'Still':house.moves[id],()=>{move=id;sketch(cells,true)},id===move);b.insertAdjacentHTML('afterbegin','<svg class="i" viewBox="0 0 34 22" aria-hidden="true"><path d="'+path+'"/></svg>');cards.append(b)}
@@ -257,7 +257,17 @@ const panels={
  }
 }
 const effects={still:'M5 11h.1M13 11h.1M21 11h.1M29 11h.1',slide:'M4 11h24M22 5l6 6-6 6',back:'M30 11H6M12 5l-6 6 6 6',bounce:'M6 11h22M11 6l-5 5 5 5M23 6l5 5-5 5',fill:'M4 6h14v10H4zM22 11h8M27 8l3 3-3 3',wipe:'M6 4v14M11 4v14M17 11h12M25 7l4 4-4 4'}
-let mine=sets[0][1], pattern='turns'
+// mine is the colors a pattern repeats, and made is the drawing it last produced.
+let mine=sets[0][1], pattern='turns', made=null
+// The colors to rearrange when a pattern is chosen: the ones already in the drawing.
+function palette(){
+ if(cells===made)return mine
+ const now=[...new Set(filled(cells))]
+ // A fade has many in-between colors, so go back to the ones it was made from.
+ if(now.length>8)return mine.every(c=>now.includes(c))?mine:[now[0],now[Math.floor(now.length/2)],now[now.length-1]]
+ if(now.length>1)return now
+ const fill=dim(ink.fill,ink.fillLevel);return now[0]&&fill&&fill!==now[0]?[fill,now[0]]:now[0]?now:mine
+}
 const dim=(c,level)=>[16,8,0].reduce((v,s)=>v|Math.round((c>>s&255)*level/100)<<s,0)
 const filled=list=>list.map(c=>c===null?dim(ink.back,ink.backLevel):c)
 // Start the drawing from what the lights show now, if that can be told.
