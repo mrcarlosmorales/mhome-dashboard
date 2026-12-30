@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.13.0"
+VERSION = "1.13.1"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -758,12 +758,16 @@ rheem_ids = None
 
 class RheemLogin(Exception): pass
 class RheemEnded(Exception): pass
+class RheemLimit(Exception): pass
+# Seconds between readings. If Rheem says MHome asks too often, go back to 5 minutes until the service restarts.
+rheem_pace = 120
 
 def rheem_post(path, body, token=""):
     headers = dict(RHEEM_HEADERS)
     if token: headers["ClearBlade-UserToken"]=token
     response = requests.post(RHEEM_API+path,headers=headers,json=body,timeout=6,allow_redirects=False)
     if response.status_code in (400,401,403): raise RheemEnded() if token else RheemLogin()
+    if response.status_code==429: raise RheemLimit()
     if response.status_code!=200: raise ValueError("Unavailable")
     return response.json()
 
@@ -813,9 +817,9 @@ def rheem_login(email, password):
 rheem_misses = 0
 rheem_good = {"value":None,"at":0}
 def read_rheem():
-    global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids, rheem_misses
+    global rheem_cache, rheem_next, rheem_token, rheem_busy, rheem_ids, rheem_misses, rheem_pace
     now = time.monotonic()
-    token, wait = rheem_token, 300
+    token, wait = rheem_token, rheem_pace
     try:
         def ask(token): return rheem_post("/code/"+RHEEM_APP+"/getUserDataForApp",{"resource":"friedrich"},token)
         # After several failures try a new login, in case Rheem doesn't say plainly that the old one ended.
@@ -848,6 +852,7 @@ def read_rheem():
         if result["state"]!="unavailable": rheem_good["value"]=None
         else:
             wait={1:60,2:120}.get(rheem_misses,300)
+            if isinstance(error,RheemLimit): rheem_pace=wait=300
             if rheem_good["value"] and time.time()-rheem_good["at"]<KEEP: result=dict(rheem_good["value"],old=rheem_good["at"])
     with rheem_lock:
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
