@@ -276,8 +276,8 @@ function place(bulbs){
 function spot(at,step,n,size,move){
  const wrap=v=>((v%size)+size)%size
  if(move==='slide')return wrap(at-step)
- // Turns around every 12 spots, so the drawing shows the bounce within a few seconds.
- if(move==='bounce'){const t=step%24;return wrap(at-(t<12?t:24-t))}
+ // Runs the whole length of the roof, then back.
+ if(move==='bounce'){const t=step%(2*n);return wrap(at-(t<n?t:2*n-t))}
  if(move==='fill'){const t=step%(2*n);return t<n?(at<t?-1:wrap(at-t)):(at<=t-n?wrap(at-t):-1)}
  if(move==='wipe')return at<=step%(n+1)?wrap(at):-1
  return wrap(at+step)
