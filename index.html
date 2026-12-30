@@ -31,34 +31,44 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
-#landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #net,.guest #start,.guest #lights,.guest section{display:none}.guest main{height:30vw}
+#landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #more,.guest #act,.guest #lights,.guest section{display:none}.guest main{height:30vw}
 #temps,#lg{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],#lg[hidden],.guest #temps,.guest #lg{display:none}.night #temps,.night #lg{background:#1b3043}.stale #temps,.stale #lg{opacity:.5}
 .temp{min-width:0}.temp.linked:after{right:0;top:-.5vw}.temp.linked h3{padding-right:1.8vw}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
 @media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp.linked:after{right:0;top:-5px;font-size:24px}.temp.linked h3{padding-right:16px}.temp b{margin:3px 0}}
-#net{position:relative;flex:none;display:grid;place-items:center;width:4.4vw;height:4.4vw;border-radius:50%;color:inherit;border:1px solid currentColor}#net svg{position:static;width:2.5vw;height:2.5vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:0;width:26%;height:26%;border-radius:50%;background:#d92d20}.app #net{display:none}
+#net{position:relative;display:flex;align-items:center;gap:.7vw;min-height:44px;padding:.7vw 1.8vw;border-radius:4vw;color:inherit;font-size:1.5vw;font-weight:600;text-decoration:none;background:white}.night #net{background:#1b3043}#net svg{position:static;width:1.9vw;height:1.9vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:.6vw;width:14px;height:14px;border-radius:50%;background:#d92d20}.app #net,.app #check{display:none}
 #renew{display:flex;align-items:center;gap:1.2vw;background:#fff3d6;color:#4d3500;border-radius:1.3vw;padding:.8vw 1.4vw;margin-bottom:1.2vw}#renew[hidden],.guest #renew{display:none}#renew div{flex:1;min-width:0}#renew b{margin:0;font-size:1.6vw}#renew p{margin:.2vw 0 0;font-size:1.3vw}#renew button{flex:none;min-height:44px;font-size:1.3vw;padding:.7vw 1.4vw}#renew .quiet{background:none}.night #renew{background:#40320f;color:#ffe7b0}
 @media(max-width:760px) and (orientation:portrait){#renew{flex-wrap:wrap;gap:10px;border-radius:15px;padding:14px;margin-bottom:12px}#renew div{flex:1 0 100%}#renew b{font-size:17px}#renew p{font-size:15px;margin-top:3px}#renew button{font-size:15px;padding:10px 18px}}
 #lights,section{transition:opacity .4s}.stale #lights,.stale section{opacity:.5}
 article[hidden]{display:none}article{min-width:0}#fansCard .warn{color:#a3341f;font-weight:600}.night #fansCard .warn{color:#ffb4a1}.linked{position:relative}.linked:after{content:"›";position:absolute;right:1.4vw;top:.6vw;font-size:2.4vw;color:#546978}.night .linked:after{color:#bcd0dd}.linked a{position:absolute;inset:0;border-radius:inherit;z-index:1}.linked a:focus-visible{outline:3px solid #12685d}#climateCard,#rheemCard{transition:background-color .6s}#climateCard.heating,#rheemCard.heating{background:#b4471a}#climateCard.cooling{background:#1f69bd}#climateCard.heating.cooling{background:linear-gradient(115deg,#b4471a 50%,#1f69bd 50%)}#cards article:is(.heating,.cooling),#cards article:is(.heating,.cooling) span,#cards article:is(.heating,.cooling):after{color:white}#netCard.bad{background:#b3261e;color:white}#netCard.bad span,#netCard.bad:after{color:white}#netFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:4;background:#edf2f4}
-@media(max-width:760px) and (orientation:portrait){#net{width:46px;height:46px}#net svg{width:26px;height:26px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
+@media(max-width:760px) and (orientation:portrait){#net{font-size:16px;gap:8px;padding:10px 20px;border-radius:24px}#net svg{width:22px;height:22px}#net.attn:after{right:6px}#alert{border-radius:15px;padding:14px;margin-bottom:12px}#alert b{font-size:19px}#alert p{font-size:15px;margin-top:4px}.enter{font-size:16px;padding:11px 16px;border-radius:22px}.guest header{gap:8px}.guest main{height:300px}#landing{padding:28px 6px}#landing h1{font-size:26px}.covered>:not(#netFrame){visibility:hidden}#landing p{font-size:17px;margin:6px 0 20px}#landing button{font-size:16px;padding:12px 20px;border-radius:24px}article.wide{grid-column:1/-1!important}.linked:after{right:16px;top:8px;font-size:28px}}
 /* One compact block beside the clock. */
 #outside{position:absolute;left:32vw;top:5.4vw;line-height:1.2}#outside[hidden],.guest #outside{display:none}#outside b{display:block;font-size:4vw;line-height:1.15;font-weight:600;margin:0}#outside b i{font-style:normal}
 @media(max-width:760px) and (orientation:portrait){#outside{left:auto;right:18px;top:auto;text-align:right}#outside b{font-size:28px}}
+/* The house panel is the top of the page. Only visitors who aren't logged in get a row above it. */
+body:not(.guest) header{display:none}#more{display:flex;justify-content:center;align-items:center;gap:1vw;margin-top:1.2vw}#more:not(:has(>:not([hidden]))),.app #more{display:none}
+#act{position:absolute;right:41.5vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:.8vw}#check,#act #start{display:flex;align-items:center;min-height:44px;padding:.6vw 1.5vw;border-radius:4vw;font:bold 1.25vw Arial,sans-serif;white-space:nowrap;color:white;text-decoration:none;background:#0d2233c4}#check{background:#b3261e}#check[hidden],#act #start[hidden]{display:none}#check:focus-visible{outline:3px solid white}
+#more #start{min-height:44px;font-size:1.5vw;padding:.7vw 1.8vw;background:none;color:inherit;border:1px solid currentColor}
+main~#alert,main~#renew{margin:1vw 0}
+@media not all and (max-width:760px) and (orientation:portrait){
+body:not(.guest) main{height:16vw;padding:1.7vw 2.6vw}body:not(.guest) main svg{width:48%}body:not(.guest) #time{font-size:6.6vw;line-height:1.12}body:not(.guest) #outside{left:28vw;top:3.6vw}#outside b{font-size:3.4vw}
+body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
+@media(max-width:760px) and (orientation:portrait){body:not(.guest):not(.app) main{margin:-14px -14px 12px;border-radius:0 0 18px 18px}#act{right:14px;top:auto;bottom:12px;display:block}#check{font-size:15px;padding:8px 16px;border-radius:22px}main~#alert,main~#renew{margin:12px 0}#more{margin-top:14px}}
 
 
 </style>
 <script src="./house.js"></script>
-<header><strong>⌂ &nbsp; Home</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a><button id="start" aria-pressed="false" hidden>Keep screen on</button><a id="net" href="./settings.html" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></a></header>
-<div id="alert" role="alert" hidden><b></b><p></p></div>
-<div id="renew" role="status" hidden><div><b></b><p></p></div><button id="renewGo">How to renew</button><button id="renewLater" class="quiet">Later</button></div>
+<header><strong>MHome</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a></header>
 <main><svg id="homeart" viewBox="0 0 700 290" aria-hidden="true"></svg>
 <script>if(window.house)house.fill(document.getElementById('homeart'))</script>
-<div id="outside" hidden><div>Outside</div><b><i></i></b><div id="sky"></div></div><div id="hello"></div><div id="time"></div><div id="date"></div></main>
+<div id="outside" hidden><div>Outside</div><b><i></i></b><div id="sky"></div></div><div id="hello"></div><div id="time"></div><div id="date"></div><div id="act"><a id="check" href="./settings.html#connections" hidden>Check connections</a><button id="start" aria-pressed="false" hidden>Keep screen on</button></div></main>
+<div id="alert" role="alert" hidden><b></b><p></p></div>
+<div id="renew" role="status" hidden><div><b></b><p></p></div><button id="renewGo">How to renew</button><button id="renewLater" class="quiet">Later</button></div>
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
 <div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><section id="cards"></section>
+<nav id="more" aria-label="More"><a id="net" href="./settings.html" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Settings</a></nav>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
 <form id="pairform" style="background:white;color:#162f40;padding:3vw;width:min(90%,520px);margin:5vh auto;border-radius:18px;font-size:18px">
@@ -93,6 +103,8 @@ function showAwake(note){
  const resume=active&&silk&&!document.fullscreenElement
  el('start').textContent=note||(resume?'Resume full screen':active?'✓ Screen stays on':'Keep screen on')
  el('start').setAttribute('aria-pressed',active)
+ // Once the screen stays on, the button moves out of the way, to the bottom of the page.
+ el(active&&!resume?'more':'act').append(el('start'))
 }
 async function wake(){
  if(!active||document.hidden||(lock&&!lock.released))return
@@ -532,6 +544,7 @@ function openOver(link,page){
  link.onclick=e=>{if(active||appBar){e.preventDefault();openPage(page)}}
 }
 openOver(el('net'),'settings')
+el('check').onclick=e=>{if(active){e.preventDefault();openPage('settings','#connections')}}
 // The name stays in the page address after the #, which is never sent anywhere.
 function openMarked(page,name){const mark='#'+encodeURIComponent(name);if(active||appBar)openPage(page,mark);else location.href='./'+page+'.html'+mark}
 function openLight(name){openMarked('govee',name)}
@@ -581,7 +594,7 @@ async function sense(){
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
  const kept=data.kept&&Number.isFinite(data.kept.watts)?data.kept:null
  const bad=!Number.isFinite(data.watts)&&!kept||!noSmart&&!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
- el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');tellApp()
+ el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');el('check').hidden=!bad;tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else if(kept)drawSense(kept.watts.toLocaleString()+' W','Last read '+readAt(kept.at))
