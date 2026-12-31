@@ -313,6 +313,7 @@ function drawTesla(r){
  const card=el('teslaCard'), c=r&&r.car, home=!!c&&c.plugged===true&&!c.fast, known=!!c&&Number.isFinite(c.level)
  card.hidden=!r;placeCards()
  if(window.teslaArt)teslaArt(el('homeart'),c?{level:c.level,plugged:home,charging:home&&c.charging}:null)
+ card.firstChild.data='🚗 '+(c&&c.name||'Tesla')
  card.querySelector('b').textContent=known?c.level+'%':'—'
  const left=c&&c.left?(c.left>=60?Math.floor(c.left/60)+' hr ':'')+(c.left%60?c.left%60+' min ':'')+'left':'', late=c&&Date.now()/1000-c.at>7200
  card.querySelector('span').textContent=c?[c.says,left,Number.isFinite(c.range)?Math.round(c.range)+' mi':'',c.locked===false?'Unlocked':'',late||r.old?'Last report '+readAt(c.at):''].filter(Boolean).join(' · '):r?({loading:'Checking…',asleep:'Asleep. Shows after it next wakes',connect:'Approve again in Settings'})[r.state]||'Tesla unavailable':'Not connected'
