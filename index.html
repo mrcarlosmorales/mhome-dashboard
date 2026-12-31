@@ -597,6 +597,7 @@ function openPage(page,mark=''){
  const frame=document.createElement('iframe');document.body.classList.add('covered')
  frame.id='netFrame';frame.title=pages[page];
  document.body.appendChild(frame);openNow=page;tellApp()
+ if(appBar)sessionStorage.setItem('mhome-open',JSON.stringify([page,mark]))
  fresh([page+'.html','house.js','apps.js','car.js']).then(()=>{if(frame.isConnected)frame.src='./'+page+'.html'+mark})
 }
 // This device may keep a page for ten minutes, so ask whether there is a newer one. Don't hold things up if that is slow.
@@ -620,6 +621,11 @@ for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water
  openOver(link,page)
  el(id).classList.add('linked');el(id).appendChild(link)
 }
+// Pulling down in the app reloads everything, so open the same page again. Opening the app fresh still starts at Home.
+if(appBar&&key)try{
+ const was=JSON.parse(sessionStorage.getItem('mhome-open')), how=performance.getEntriesByType('navigation')[0]
+ if(was&&how&&how.type==='reload')openPage(was[0],was[1])
+}catch(e){}
 function drawInternet(r){
  const card=el('netCard'), states={online:'Online',down:'Down'}
  const notes={loading:'Checking…',key:'Check UniFi key',unavailable:'UniFi unavailable',unknown:'Status unknown',down:'Home internet unreachable'}
@@ -627,7 +633,7 @@ function drawInternet(r){
  card.querySelector('b').textContent=r&&states[r.state]||'—'
  card.querySelector('span').textContent=!r?'Not connected':lastRead(r)?lastRead(r)+'. Checking again…':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'↓ '+speed(r.down)+' · ↑ '+speed(r.up):r.isp||'Connected'
 }
-function closeInternet(){const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered');openNow='home';tellApp()}
+function closeInternet(){sessionStorage.removeItem('mhome-open');const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered');openNow='home';tellApp()}
 async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)

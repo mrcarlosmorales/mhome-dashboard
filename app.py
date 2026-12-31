@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.19.0"
+VERSION = "1.19.1"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -1040,6 +1040,18 @@ def find_home():
 def local_get(home, path, params=None):
     return unifi_get("/v1/connector/consoles/"+home["host"]+"/network/integration/v1/sites"+path,params)
 
+def find_gateway(devices):
+    # Some gateways don't carry UniFi's gateway label, so fall back on the product name.
+    marked=[d for d in devices if "gateway" in (d.get("features") or [])]
+    known=[d for d in devices if re.search(r"gateway|dream|\b(uxg|udm|udr|ucg|usg|udw|ux)",str(d.get("model") or ""),re.I)]
+    return (marked or known or [None])[0]
+
+unifi_told = set()
+def tell_once(line):
+    if line not in unifi_told:
+        unifi_told.add(line)
+        print(line,flush=True)
+
 def find_local(home):
     # The console's own site and gateway IDs differ from the cloud ones.
     with unifi_lock:
@@ -1047,7 +1059,10 @@ def find_local(home):
         sites=local_get(home,"")["data"]
         site=next((s for s in sites if s.get("internalReference")==home["name"]),sites[0])["id"]
         devices=local_get(home,"/"+site+"/devices",{"limit":200})["data"]
-        gateway=next((d["id"] for d in devices if "gateway" in (d.get("features") or [])),None)
+        found=find_gateway(devices)
+        gateway=found["id"] if found else None
+        if found: tell_once("UniFi gateway found by "+("label" if "gateway" in (found.get("features") or []) else "model"))
+        else: tell_once("UniFi gateway not found among "+", ".join(sorted({str(d.get("model") or "?")[:40] for d in devices})))
         unifi_local.update(site=site,gateway=gateway,until=time.monotonic()+3600)
         return dict(unifi_local)
 
@@ -1071,6 +1086,7 @@ def read_live():
             stats=local_get(home,"/"+local["site"]+"/devices/"+local["gateway"]+"/statistics/latest")
             uplink=stats.get("uplink") or {}
             result.update(down=number(uplink.get("rxRateBps")),up=number(uplink.get("txRateBps")))
+            tell_once("UniFi speeds "+("shared" if result["down"] is not None else "missing; gateway shares "+", ".join(sorted(map(str,stats)))[:200]))
         # A reply from inside the house proves its internet is working.
         result["state"]="online"
     except Exception as error:
@@ -1111,6 +1127,7 @@ def read_clients():
         if len(rows)>=total: break
     gear=local_get(home,"/"+local["site"]+"/devices",{"limit":200})["data"]
     names={g["id"]:str(g.get("name") or g.get("model") or "")[:80] for g in gear}
+    main=(find_gateway(gear) or {}).get("id")
     # Leave out IP addresses, hardware addresses and IDs.
     return {"state":"ok","total":max(total,len(rows)),
             "list":[{"name":device_name(r),"type":str(r.get("type") or ""),
@@ -1119,7 +1136,7 @@ def read_clients():
                      "since":str(r.get("connectedAt") or "")[:40]} for r in rows],
             "gear":[{"name":names[g["id"]] or "UniFi device","model":str(g.get("model") or "")[:60],
                      "state":str(g.get("state") or "")[:40],
-                     "kind":next((k for k in ("gateway","accessPoint","switching") if k in (g.get("features") or [])),"")}
+                     "kind":"gateway" if g["id"]==main else next((k for k in ("gateway","accessPoint","switching") if k in (g.get("features") or [])),"")}
                     for g in gear]}
 
 # Whether the internet is up matters more by the minute, so an old answer is dropped sooner.

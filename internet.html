@@ -59,9 +59,12 @@ function points(){
 }
 function tiles(list){
  const live=data.live||{}, pick=k=>list.map(p=>p[k]).filter(num), up=pick('uptime'), loss=pick('loss'), lag=pick('delay')
+ // Without live speeds, show the newest point from the history and say what it is.
+ const newest=data.history&&data.history.state==='ok'?list.filter(p=>num(p.down)&&num(p.up)).pop():null, recent=newest&&Date.now()-newest.t<2*data.history.step*1000+900000?newest:null, ago=recent?data.history.step<3600?' · '+data.history.step/60+' min average':' · hourly average':''
+ const speeds=(name,now,k)=>num(now)?[name+' now',mbps(now/1e6)+' Mbps']:recent?[name+ago,mbps(recent[k])+' Mbps']:[name+' now','—']
  const status={online:'Online',down:'Down',key:'Check UniFi key',loading:'Checking…',unknown:'Unknown'}
  const items=[['Status'+(live.isp?' · '+live.isp:''),data.live?status[live.state]||'UniFi unavailable':'Not connected'],
- ['Download now',num(live.down)?mbps(live.down/1e6)+' Mbps':'—'],['Upload now',num(live.up)?mbps(live.up/1e6)+' Mbps':'—'],
+ speeds('Download',live.down,'down'),speeds('Upload',live.up,'up'),
  ['Average delay',lag.length?Math.round(mean(lag))+' ms':'—'],['Packet loss',loss.length?mean(loss).toFixed(mean(loss)<1?2:1)+'%':'—'],
  ['Uptime · '+spans[data.range],up.length?(Math.floor(mean(up)*100)/100)+'%':'—']]
  el('tiles').replaceChildren(...items.map(([k,v],i)=>{const t=make('div',undefined,'tile'+(i===0&&live.state==='down'?' bad':''));t.append(make('small',k),make('b',v));return t}))
