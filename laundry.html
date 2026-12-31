@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Laundry · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{max-width:860px}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+.unit{margin:14px 0}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.now{font-size:64px;font-weight:600;line-height:1.05;letter-spacing:-2px}.doing{font-weight:600;padding:7px 14px;border-radius:18px;background:var(--tint)}.doing.heating{background:#b4471a;color:#fff}.doing.cooling{background:#1f69bd;color:#fff}.unit h3{font-size:16px;margin:18px 0 4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:16px}.facts small{color:var(--soft);display:block}.facts b{font-size:20px}.line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--grid)}.line span:last-child{text-align:right}.line small{color:var(--soft);display:block}.warnbox{background:#fff1d6;color:#5b3c00;border-radius:12px;padding:10px 14px;margin-top:12px}.night .warnbox{background:#4a3812;color:#ffe6b0}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:.55}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+.show{display:flex;align-items:center;gap:26px}.words{flex:1;min-width:0}.big{display:block;font-size:44px;line-height:1.1;letter-spacing:-1px;margin:4px 0 12px;overflow-wrap:anywhere}.words h2{color:var(--soft);font-weight:600}.doing{display:inline-block}.doing.on{background:#157a43;color:#fff}
+.bar{height:18px;border-radius:9px;background:var(--grid);margin:18px 0 4px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:#1fa35b;transition:width .6s}
+.machine{width:150px;flex:none}.box{fill:#f8fafb;stroke:#b9c6ce;stroke-width:2}.dryer .box{fill:#f4f2ee}.edge{stroke:#d3dce1;stroke-width:1.500;fill:none}.knob{fill:#c3ced5}.screen{fill:#22384a}.on .screen{fill:#1fa35b}.ring{fill:#aab8c1}.glass{fill:#33475a}.on .glass{fill:#40596d}.dryer.on .glass{fill:#6b4a38}.water{fill:#5aa9e6;opacity:.75}.machine:not(.on) .drum{opacity:.35}.c1{fill:#e8eef2}.c2{fill:#f0a35e}.c3{fill:#7fb7a8}.shine{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:3;stroke-linecap:round}
+.night .box{fill:#d5dee4;stroke:#7d909d}.on .load{transform-origin:60px 78px;animation:tumble 5s linear infinite}@keyframes tumble{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.on .load{animation:none}}
+@media(max-width:640px){.show{gap:16px}.machine{width:104px}.big{font-size:32px}body{padding:12px 14px 30px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="title">Laundry</h1><a class="out" data-app="lg" hidden></a></header><script src="./apps.js"></script>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<p class="note" id="when"></p>
+<p class="note">View only. MHome can’t start or stop a machine.</p>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let timer, run=0, fails=0, last=null
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const span=m=>[m>=60?Math.floor(m/60)+' hr':'',m%60?m%60+' min':''].filter(Boolean).join(' ')
+const clock=ms=>{const d=new Date(ms), t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString('en-US',{weekday:'short'})+' '+t}
+const words={off:'LG ThinQ isn’t set up yet. The owner can connect it in Settings, under Connections.',connect:'LG ThinQ needs a new token. The owner can add one in Settings, under Connections.',loading:'Checking…',offline:'Your appliances are offline.',missing:'No washer or dryer found.'}
+// Home opens one machine by name. Without a name, every washer and dryer shows.
+let wanted='';try{wanted=decodeURIComponent(location.hash.slice(1))}catch(e){}
+function picture(a){
+ const s='http://www.w3.org/2000/svg', n=document.createElementNS(s,'svg');n.setAttribute('viewBox','0 0 120 130');n.setAttribute('aria-hidden','true');n.setAttribute('class','machine '+a.kind+(a.phase==='run'?' on':''))
+ n.innerHTML='<rect class="box" x="6" y="4" width="108" height="122" rx="9"/><path class="edge" d="M6 30h108"/><circle class="knob" cx="24" cy="17" r="6"/><rect class="screen" x="68" y="11" width="34" height="12" rx="3"/><circle class="ring" cx="60" cy="78" r="37"/><circle class="glass" cx="60" cy="78" r="28"/><g class="drum">'+(a.kind==='washer'?'<path class="water" d="M33 82q7-6 13.500 0t13.500 0 13.500 0 13.500 0A28 28 0 0 1 33 82Z"/>':'')+'<g class="load"><path class="c1" d="M46 88q4-13 15-9 9 3 4 13-10 6-19-4Z"/><path class="c2" d="M60 92q1-12 12-10 7 4 1 13-7 4-13-3Z"/><path class="c3" d="M50 95q7-6 15 1-7 7-15-1Z"/></g></g><path class="shine" d="M41 66q7-11 18-12"/>'
+ return n
+}
+function unit(a,seen){
+ const c=make('section',undefined,'card unit'), top=make('div',undefined,'show'), words=make('div',undefined,'words')
+ const age=Math.max(0,Math.round((Date.now()/1000-seen)/60)), left=a.left?Math.max(0,a.left-age):0, name=make('h2',a.name)
+ top.append(picture(a),words);c.append(top);if(a.name!==wanted)words.append(name)
+ if(a.failed){words.append(make('b',a.offline?'Offline':'No reading','big'));return c}
+ words.append(make('b',a.says,'big'))
+ const now=Date.now(), soon=a.phase==='run'&&a.left&&!left
+ const note=left?span(left)+' left':soon?'Almost done':a.phase==='done'?'Ready to unload':a.phase==='error'?'Check the '+a.kind:a.phase==='run'?'In progress':''
+ if(note)words.append(make('span',note,'doing'+(a.phase==='run'?' on':'')))
+ if(a.total&&(left||soon)){
+ const done=Math.min(100,Math.max(2,Math.round(100*(a.total-left)/a.total))), bar=make('div',undefined,'bar'), fill=make('i');fill.style.width=done+'%'
+ bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuenow',done);bar.setAttribute('aria-valuemin',0);bar.setAttribute('aria-valuemax',100);bar.setAttribute('aria-label',a.name+' progress');bar.append(fill);c.append(bar)
+ }
+ const facts=make('div',undefined,'facts'), starts=a.starts?Math.max(0,a.starts-age):0, ends=a.ends?Math.max(0,a.ends-age):0
+ for(const [t,v] of [['Starts around',starts?clock(now+starts*60000):''],['Done around',left&&a.phase==='run'?clock(now+left*60000):ends?clock(now+ends*60000):''],['Whole cycle',a.total?span(a.total):''],['Remote Start',a.remote===true?'On':a.remote===false?'Off':''],['Detergent',a.soap||''],['Cycles run',Number.isFinite(a.cycles)?a.cycles.toLocaleString():'']]){
+ if(v){const d=make('div');d.append(make('small',t),make('b',v));facts.append(d)}
+ }
+ if(facts.childElementCount)c.append(facts)
+ return c
+}
+function draw(){
+ const all=(last&&last.list||[]).filter(a=>a.kind==='washer'||a.kind==='dryer'), one=all.filter(a=>a.name===wanted), list=one.length?one:all
+ el('title').textContent=one.length?wanted:'Laundry'
+ el('tiles').replaceChildren(...list.map(a=>unit(a,last.seen)))
+ el('when').textContent=!last?'':list.length?'Read at '+clock(last.seen*1000)+'. MHome checks about every 3 minutes, and shows only what each machine shares.':words[last.state]||(last.state==='ok'?words.missing:'LG ThinQ isn’t responding. MHome will keep trying.')
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/laundry',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){fails=0;last=next.lg;warn(last.seen&&Date.now()/1000-last.seen>1200?'LG ThinQ isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.lg.state==='loading'?4000:60000);return}
+ if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(last)draw()
+ if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+load()
+</script>
+</body></html>

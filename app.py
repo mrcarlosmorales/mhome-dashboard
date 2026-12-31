@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -313,7 +313,7 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
-ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/tesla","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/laundry","/tesla","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def application(env,start):
@@ -427,7 +427,7 @@ def handle(env,start):
         result=login_step(ask)
         if result.startswith(tesla.SIGN_IN): return reply("200 OK",{"result":"open","url":result})
         return reply("200 OK",{"result":result})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/tesla","/temps","/connections"):
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/laundry","/tesla","/temps","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -470,6 +470,7 @@ def handle(env,start):
     if path=="/water": return reply("200 OK",water_page())
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/climate": return reply("200 OK",{"climate":climate_live.get(12) if set_up("ecobee") else {"state":"off"}})
+    if path=="/laundry": return reply("200 OK",{"lg":lg_live.get(12) if set_up("lg") else {"state":"off"}})
     if path=="/tesla": return reply("200 OK",{"tesla":tesla_live.get(12) if set_up("tesla") else {"state":"off"}})
     if path=="/temps": return reply("200 OK",temps_page(env.get("QUERY_STRING","")))
     if path=="/internet":

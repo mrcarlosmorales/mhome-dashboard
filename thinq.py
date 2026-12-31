@@ -38,6 +38,10 @@ def rows(state):
     # LG sends one machine as an object, and a machine with two drums as a list.
     return [r for r in (state if isinstance(state,list) else [state]) if isinstance(r,dict)]
 
+def minutes_in(timer, which):
+    hours, minutes = whole(timer.get(which+"Hour" if which in ("remain","total") else "relativeHourTo"+which),0,99), whole(timer.get(which+"Minute" if which in ("remain","total") else "relativeMinuteTo"+which),0,59)
+    return (hours or 0)*60+(minutes or 0) or None
+
 def laundry(row):
     code = str((row.get("runState") or {}).get("currentState") or "").upper()
     phase = next((p for p,names in (("off",OFF),("ready",READY),("done",DONE),("wait",WAIT),("run",RUN)) if code in names),None)
@@ -46,9 +50,20 @@ def laundry(row):
     else: phase, says = "other", text(code.replace("_"," ").capitalize()) or "Unknown"
     timer = row.get("timer") or {}
     # The last cycle's time stays behind after a machine turns off, so it only counts while running.
-    hours, minutes = whole(timer.get("remainHour"),0,24), whole(timer.get("remainMinute"),0,59)
-    left = (hours or 0)*60+(minutes or 0) if phase=="run" or code in ("PAUSE","PAUSED") else 0
-    return {"phase":phase,"says":says,"left":left or None}
+    busy = phase=="run" or code in ("PAUSE","PAUSED")
+    left, total = (minutes_in(timer,"remain"), minutes_in(timer,"total")) if busy else (None, None)
+    remote = (row.get("remoteControlEnable") or {}).get("remoteControlEnabled")
+    # Machines differ in what they share, so anything a machine leaves out is left out here too.
+    more = {"total":total if total and left and total>=left else None,
+            "starts":minutes_in(timer,"Start") if code=="RESERVED" else None,"ends":minutes_in(timer,"Stop") if code=="RESERVED" else None,
+            "remote":remote if type(remote) is bool else None,"cycles":whole((row.get("cycle") or {}).get("cycleCount"),0,99999),
+            "soap":text(str((row.get("detergent") or {}).get("detergentSetting") or "").replace("_"," ").capitalize()) or None}
+    return {"phase":phase,"says":says,"left":left,**{k:v for k,v in more.items() if v is not None}}
+
+def shares(kind, state):
+    """The names of the details a machine sends, never their values, so the log can show what a page could use."""
+    parts = [state.get(k) for k in ("washer","dryer")] if kind=="tower" and isinstance(state,dict) else [state]
+    return ", ".join(sorted({text(k,30) for part in parts for row in rows(part) for k in row if k!="location"}))
 
 def fridge(row):
     def set_to(place):
@@ -79,7 +94,7 @@ class ThinQ:
         self.clear()
 
     def clear(self):
-        self.devices, self.listed, self.last, self.pause = None, 0, None, 0
+        self.devices, self.listed, self.last, self.pause, self.told = None, 0, None, 0, set()
 
     def get(self, saved, path):
         answer = requests.get(API+path,timeout=12,allow_redirects=False,headers={
@@ -134,7 +149,10 @@ class ThinQ:
                 if self.devices is None or now>=self.listed: self.devices, self.listed = self.list(saved), now+3600
                 found = []
                 for ident,kind,name in self.devices:
-                    try: found += appliance(kind,name,self.get(saved,"devices/"+ident+"/state"))
+                    try:
+                        state = self.get(saved,"devices/"+ident+"/state")
+                        found += appliance(kind,name,state)
+                        if ident not in self.told: self.told.add(ident); print("LG",kind,"shares",shares(kind,state),flush=True)
                     except Problem as problem:
                         if problem.code in ENDED or problem.code==LIMIT: raise
                         print("LG appliance",problem.code,flush=True)
