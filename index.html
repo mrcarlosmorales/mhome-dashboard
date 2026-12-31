@@ -32,10 +32,11 @@ main{height:210px}main svg{width:72%}#lights{padding:14px;margin:14px 0;border-r
 #alert{background:#b3261e;color:white;border-radius:1.3vw;padding:1vw 1.6vw;margin-bottom:1.2vw}#alert.service{background:#7d4a00}#alert b{margin:0;font-size:2vw}#alert p{margin:.3vw 0 0;font-size:1.4vw}
 .top{color:inherit;font-weight:600}.quiet{background:none;color:inherit;border:1px solid currentColor}.enter{background:#12685d;color:#fff;text-decoration:none;font-weight:600;font-size:1.6vw;padding:1vw 2vw;border-radius:4vw}.enter.second{background:none;color:inherit;border:1px solid currentColor}
 #landing{text-align:center;padding:3.5vw 2vw}#landing h1{font-size:3vw;margin:0 0 .6vw}#landing p{font-size:1.6vw;margin:0 0 2vw}#landing,.enter{display:none}.guest #landing{display:block}.guest .enter{display:inline-block}.guest header{justify-content:flex-start;gap:1.2vw}.guest header strong{flex:1}.guest #more,.guest #act,.guest #lights,.guest section{display:none}.guest main{height:30vw}
-#temps,#lg{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],#lg[hidden],.guest #temps,.guest #lg{display:none}.night #temps,.night #lg{background:#1b3043}.stale #temps,.stale #lg{opacity:.5}
+#temps,#lg,#leaks{background:white;border-radius:1.3vw;padding:.8vw 1.4vw;margin:1vw 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15vw,1fr));gap:.7vw 1.4vw;transition:opacity .4s}#temps[hidden],#lg[hidden],#leaks[hidden],.guest #temps,.guest #lg,.guest #leaks{display:none}.night #temps,.night #lg,.night #leaks{background:#1b3043}.stale #temps,.stale #lg,.stale #leaks{opacity:.5}
+#flood{background:#b42318;color:#fff;border-radius:1.3vw;padding:1vw 1.6vw;margin:1vw 0}#flood[hidden],.guest #flood{display:none}#flood div{display:flex;align-items:center;gap:1.2vw}#flood div+div{margin-top:.8vw;padding-top:.8vw;border-top:1px solid #ffffff55}#flood section{flex:1;min-width:0;display:block;margin:0}#flood b{display:block;margin:0;font-size:2vw}#flood p{margin:.2vw 0 0;font-size:1.4vw}#flood button{flex:none;min-height:44px;font-size:1.3vw;padding:.7vw 1.4vw;background:#fff;color:#8f1c13}
 .temp{min-width:0}.temp.linked:after{right:0;top:-.5vw}.temp.linked h3{padding-right:1.8vw}.temp h3{font-size:1.3vw;font-weight:400;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.temp b{margin:.2vw 0}.temp span{display:block}.temp .warn{color:#a3341f;font-weight:600}.night .temp .warn{color:#ffb4a1}
 @media not all and (max-width:760px) and (orientation:portrait){.temps main{height:18.6vw}.guest.temps main{height:30vw}}
-@media(max-width:760px) and (orientation:portrait){#temps,#lg{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp.linked:after{right:0;top:-5px;font-size:24px}.temp.linked h3{padding-right:16px}.temp b{margin:3px 0}}
+@media(max-width:760px) and (orientation:portrait){#flood{border-radius:15px;padding:14px;margin:12px 0}#flood div{flex-wrap:wrap;gap:10px}#flood div+div{margin-top:12px;padding-top:12px}#flood section{flex:1 0 100%}#flood b{font-size:19px}#flood p{font-size:15px;margin-top:3px}#flood button{font-size:15px;padding:10px 18px}#temps,#lg,#leaks{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px;margin:12px 0;border-radius:15px}.temp h3{font-size:14px}.temp.linked:after{right:0;top:-5px;font-size:24px}.temp.linked h3{padding-right:16px}.temp b{margin:3px 0}}
 #net{position:relative;display:flex;align-items:center;gap:.7vw;min-height:44px;padding:.7vw 1.8vw;border-radius:4vw;color:inherit;font-size:1.5vw;font-weight:600;text-decoration:none;background:white}.night #net{background:#1b3043}#net svg{position:static;width:1.9vw;height:1.9vw}#net:focus-visible{outline:3px solid #12685d;outline-offset:2px}#net.attn:after{content:"";position:absolute;top:0;right:.6vw;width:14px;height:14px;border-radius:50%;background:#d92d20}.app #net,.app #check{display:none}
 #renew{display:flex;align-items:center;gap:1.2vw;background:#fff3d6;color:#4d3500;border-radius:1.3vw;padding:.8vw 1.4vw;margin-bottom:1.2vw}#renew[hidden],.guest #renew{display:none}#renew div{flex:1;min-width:0}#renew b{margin:0;font-size:1.6vw}#renew p{margin:.2vw 0 0;font-size:1.3vw}#renew button{flex:none;min-height:44px;font-size:1.3vw;padding:.7vw 1.4vw}#renew .quiet{background:none}.night #renew{background:#40320f;color:#ffe7b0}
 @media(max-width:760px) and (orientation:portrait){#renew{flex-wrap:wrap;gap:10px;border-radius:15px;padding:14px;margin-bottom:12px}#renew div{flex:1 0 100%}#renew b{font-size:17px}#renew p{font-size:15px;margin-top:3px}#renew button{font-size:15px;padding:10px 18px}}
@@ -63,11 +64,12 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 <script>if(window.house)house.fill(document.getElementById('homeart'))</script>
 <div id="outside" hidden><div>Outside</div><b><i></i></b><div id="sky"></div></div><div id="hello"></div><div id="time"></div><div id="date"></div><div id="act"><a id="check" href="./settings.html#connections" hidden>Check connections</a><button id="start" aria-pressed="false" hidden>Keep screen on</button></div></main>
 <div id="alert" role="alert" hidden><b></b><p></p></div>
+<div id="flood" role="alert" hidden></div>
 <div id="renew" role="status" hidden><div><b></b><p></p></div><button id="renewGo">How to renew</button><button id="renewLater" class="quiet">Later</button></div>
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
-<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><section id="cards"></section>
+<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><div id="leaks" role="region" aria-label="Leak detectors" hidden></div><section id="cards"></section>
 <nav id="more" aria-label="More"><a id="net" href="./settings.html" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Settings</a></nav>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
@@ -203,8 +205,8 @@ function placeCards(){
 function applyLayout(){
  readLayout()
  let last=el('landing')
- for(const id of arranged(['lights','temps','lg','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
- placeCards();drawLights(lampList);drawTemps(tempList);drawLg(lgLast)
+ for(const id of arranged(['lights','temps','lg','leaks','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
+ placeCards();drawLights(lampList);drawTemps(tempList);drawLg(lgLast);drawLeaks(leakLast)
 }
 let control=false, lampList=[], lampNote=null
 const switching={}
@@ -283,7 +285,7 @@ function listen(){
  if(part.done||key!==token||ctrl.signal.aborted)break
  pending+=decoder.decode(part.value,{stream:true})
  const packets=pending.split('\n\n');pending=packets.pop()
- for(const packet of packets)if(packet.startsWith('data: ')){
+ for(const packet of packets)if(packet.startsWith('event: leaks\ndata: '))drawLeaks(JSON.parse(packet.slice(19)));else if(packet.startsWith('data: ')){
  const lights=JSON.parse(packet.slice(6));revision++;drawLights(lights)
  }
  }
@@ -421,6 +423,40 @@ function drawTemps(r){
  link.onclick=e=>{e.preventDefault();openMarked('temps',s.id)};tile.classList.add('linked');tile.append(link)
  }
  box.appendChild(tile)
+ }
+}
+// A detector only reports when it gets wet or dries, so this shows its last report and never promises that all is dry.
+let leakLast=null
+function drawLeaks(r){
+ leakLast=r
+ const box=el('leaks'), flood=el('flood'), list=r?r.list:[], when=x=>x.at?readAt(x.at):''
+ box.hidden=!list.length;box.textContent=''
+ for(const x of arranged(list,layout.leaks,x=>x.name)){
+ const tile=document.createElement('div');tile.className='temp';tile.innerHTML='<h3></h3><b></b><span></span>'
+ tile.querySelector('h3').textContent='💧 '+x.name
+ tile.querySelector('b').textContent=x.wet===null?'No reports yet':x.wet?'Wet':'Dry'
+ const note=tile.querySelector('span')
+ note.textContent=(x.wet===null?'Shows here if it gets wet':x.at?'Last report '+when(x):'Time not known')+(r.live?'':' · Not listening right now')
+ for(const part of [note,tile.querySelector('b')])part.classList.toggle('warn',x.wet===true||part===note&&!r.live)
+ box.append(tile)
+ }
+ const wet=list.filter(x=>x.wet), mark=JSON.stringify(wet)
+ // Redraw only when something changed, so a screen reader doesn't repeat the warning.
+ if(flood.dataset.mark===mark)return
+ flood.dataset.mark=mark;flood.hidden=!wet.length;flood.textContent=''
+ for(const x of wet){
+ const row=document.createElement('div'), words=document.createElement('section'), title=document.createElement('b'), text=document.createElement('p'), done=document.createElement('button')
+ title.textContent='Water detected: '+x.name
+ text.textContent=(x.at?'Reported '+when(x)+'. ':'')+'Check it now.'
+ done.textContent='It’s dry now'
+ done.onclick=async()=>{
+ done.disabled=true
+ let reply=null
+ try{reply=await timed(api+'/leaks',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({id:x.id,at:x.at}),redirect:'error'},20000)}catch(e){}
+ if(reply&&reply.ok&&reply.data){flood.dataset.mark='';drawLeaks(reply.data.leaks);return}
+ done.disabled=false;text.textContent='MHome couldn’t save that. Try again.'
+ }
+ words.append(title,text);row.append(words,done);flood.append(row)
  }
 }
 let lgLast=null
@@ -581,7 +617,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawFans();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -606,6 +642,7 @@ async function sense(){
  drawInternet(data.internet)
  drawTemps(data.temps)
  drawLg(data.lg)
+ drawLeaks(data.leaks)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
  const kept=data.kept&&Number.isFinite(data.kept.watts)?data.kept:null
  const bad=!Number.isFinite(data.watts)&&!kept||!noSmart&&!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
@@ -617,7 +654,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun

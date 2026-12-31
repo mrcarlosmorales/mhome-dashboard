@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -250,6 +250,7 @@ def connections():
     if set_up("govee"): govee_live.start()
     climate=climate_live.get(1) if set_up("ecobee") else {}
     extra=govee_lights.list()
+    if set_up("govee"): leak_alerts.start()
     appliances=lg_live.get(1) if set_up("lg") else {}
     def service(ready,row,**more): return dict(more,state=row.get("state","unavailable") if ready else "off",**({"old":row["old"]} if ready and row.get("old") else {}))
     watts,lights,heater=current(),light_data(),rheem_data()
@@ -264,7 +265,7 @@ def connections():
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
         "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra),
-            lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
+            leaks={"live":leak_alerts.live,"total":len(leak_alerts.list())},lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
         "mocreo":service(mocreo_ready(),temps,total=len(sensors),offline=sum(s.get("online") is False for s in sensors)),
         "lights":service(set_up("lights"),{"state":"ok" if any(x["on"] is not None for x in lights) else "unavailable"},
@@ -310,7 +311,7 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
-ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def application(env,start):
@@ -359,6 +360,15 @@ def handle(env,start):
         except ValueError: ask=None
         if not isinstance(ask,dict) or not isinstance(ask.get("light"),str): return reply("400 Bad Request")
         return reply("200 OK",govee_page(ask))
+    if path=="/leaks":
+        # Anyone who can see a leak warning can say it has been dealt with.
+        if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
+        if not master and not permitted(key,token,env.get("HTTP_USER_AGENT","")): return reply("401 Unauthorized")
+        try: ask=json.loads(env["wsgi.input"].read(min(512,int(env.get("CONTENT_LENGTH") or 0))))
+        except ValueError: ask=None
+        if not isinstance(ask,dict) or not isinstance(ask.get("id"),str): return reply("400 Bad Request")
+        why=leak_alerts.dry(ask["id"],ask.get("at"))
+        return reply("200 OK",{"ok":not why,"why":why,"leaks":leaks_now()})
     if path=="/light":
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         # Anyone who can see the dashboard can switch the lights.
@@ -469,7 +479,7 @@ def handle(env,start):
     if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     govee_state=govee_live.get(1) if set_up("govee") else None
-    return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"smart":set_up("lights"),"control":True,"plan":plan_end(),"rheem":rheem,"fans":fans_data(),
+    return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"smart":set_up("lights"),"control":True,"plan":plan_end(),"leaks":leaks_now(),"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
@@ -1257,6 +1267,19 @@ govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"ho
 # It keeps its own last reading too.
 govee_live = Background("Govee",govee_lights.read,10,0)
 
+# Leak detectors use the same key. They stay on the line with Govee, which sends an alert when one gets wet or dries.
+import leaks
+leaks_key = "mhome:leaks:v1"
+leak_alerts = leaks.Leaks(lambda:vault.token("govee"),lambda:json.loads(db("HGET",leaks_key,"home") or "{}"),
+                          lambda rows:db("HSET",leaks_key,"home",json.dumps(rows)),lambda:announce())
+
+def leaks_now():
+    """Each detector's last report, or None when there are no detectors to show."""
+    if not set_up("govee"): return None
+    leak_alerts.start()
+    rows=leak_alerts.list()
+    return {"live":leak_alerts.live,"list":rows} if rows else None
+
 def govee_page(ask):
     """Read or change one Govee light for its own page."""
     if not set_up("govee"): return {"ok":False,"why":"connect"}
@@ -1419,6 +1442,9 @@ def login_step(ask):
             if not isinstance(token,str) or not token.strip(): return "token"
             if not vault.allowed(name): return "wait"
             result=(lg if name=="lg" else govee_lights).connect(token)
+            if name=="govee":
+                leak_alerts.restart()
+                leak_alerts.start()
         elif step=="login" and name in RENDER_KEYS:
             if not vault.allowed(name): return "wait"
             result=connect_key(name,ask)
@@ -1441,7 +1467,9 @@ def login_step(ask):
             ended=False
             if name=="ecobee": ended=thermostats.forget()
             elif name=="lg": lg.forget()
-            elif name=="govee": govee_lights.forget()
+            elif name=="govee":
+                govee_lights.forget()
+                leak_alerts.forget()
             elif name in RENDER_KEYS:
                 vault.forget(name)
                 if name=="lights": db("HDEL",lamps_key,"home")
@@ -1661,6 +1689,8 @@ def start_channel():
         for fn in (watch_lights,refresh_events):
             threading.Thread(target=fn,daemon=True).start()
 
+def leak_event(now): return ('event: leaks\ndata: '+json.dumps(now)+'\n\n').encode()
+
 def stream(start,token,key,ua,origin):
     if not listeners.acquire(False):
         start('503 Service Unavailable',[])
@@ -1674,6 +1704,8 @@ def stream(start,token,key,ua,origin):
             yield b': ready\n\n'
             # Catch up on anything that changed while this display was reconnecting.
             if lamp_cache: yield ('data: '+json.dumps(all_lights())+'\n\n').encode()
+            wet=leaks_now()
+            if wet: yield leak_event(wet)
             while time.monotonic()<until:
                 with changed:
                     changed.wait_for(lambda: generation!=ver,timeout=15)
@@ -1683,6 +1715,9 @@ def stream(start,token,key,ua,origin):
                 ver=generation
                 if not permitted(key,token,ua): break
                 yield ('data: '+json.dumps(all_lights())+'\n\n').encode()
+                if leaks_now()!=wet:
+                    wet=leaks_now()
+                    yield leak_event(wet)
         finally:
             listeners.release()
     return events()
