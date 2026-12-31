@@ -57,7 +57,7 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 @media(max-width:760px) and (orientation:portrait){body:not(.guest):not(.app) main{margin:-14px -14px 12px;border-radius:0 0 18px 18px}#act{right:14px;top:auto;bottom:12px;display:block}#check{font-size:15px;padding:8px 16px;border-radius:22px}main~#alert,main~#renew{margin:12px 0}#more{margin-top:14px}}
 
 
-.outs{display:flex;flex-wrap:wrap;gap:0 22px;margin:0;grid-column:1/-1}.outs[hidden]{display:none}.outs a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:#12685d}.night .outs a{color:#7fd1c4}
+
 </style>
 <script src="./house.js"></script><script src="./apps.js"></script><script src="./car.js"></script>
 <header><strong>MHome</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a></header>
@@ -208,13 +208,6 @@ function applyLayout(){
  let last=el('landing')
  for(const id of arranged(['lights','temps','lg','leaks','cards'],layout.blocks,x=>x)){if(last.nextElementSibling!==el(id))last.after(el(id));last=el(id)}
  placeCards();drawLights(lampList);drawTemps(tempList);drawLg(lgLast);drawLeaks(leakLast)
-}
-// Links from a card to the companies' own apps. They only appear in the MHome app.
-function outs(line,ids){
- line.className='outs';line.textContent=''
- for(const id of ids){const a=document.createElement('a');if(typeof appLink==='function'&&appLink(a,id))line.append(a)}
- line.hidden=!line.childElementCount
- return line
 }
 let control=false, lampList=[], lampNote=null
 const switching={}
@@ -457,7 +450,6 @@ function drawLeaks(r){
  for(const part of [note,tile.querySelector('b')])part.classList.toggle('warn',x.wet===true||part===note&&!r.live)
  box.append(tile)
  }
- if(list.length)box.append(outs(document.createElement('p'),['govee']))
  const wet=list.filter(x=>x.wet), mark=JSON.stringify(wet)
  // Redraw only when something changed, so a screen reader doesn't repeat the warning.
  if(flood.dataset.mark===mark)return
@@ -506,7 +498,6 @@ function drawLg(r){
  const span=tile.querySelector('span');span.textContent=note;span.classList.toggle('warn',warn)
  box.append(tile)
  }
- box.append(outs(document.createElement('p'),['lg']))
 }
 const fanStatus=f=>f.on===true?f.breeze?'Breeze':f.speed>0?'Speed '+f.speed+(f.top>=f.speed?' of '+f.top:''):'On':f.on===false?'Off':'Unknown'
 let fanSeen=0, fanSent='', fanNext=0
