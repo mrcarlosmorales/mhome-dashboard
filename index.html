@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
 <title>MHome Dashboard</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#162f40;font:1.55vw -apple-system,Arial,sans-serif;padding:2vw}header,footer,section{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:1.5vw}strong{font-size:2vw}button{background:#12685d;color:white;border:0;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}main{position:relative;overflow:hidden;border-radius:2vw;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:white;padding:3vw;height:23vw}svg{position:absolute;right:0;bottom:0;width:63%}#time{font-size:8vw;letter-spacing:-.45vw;font-weight:600}small{font-size:2vw;letter-spacing:0}section{gap:1vw;margin:1.4vw 0}article{background:white;flex:1;padding:1.5vw;border-radius:1.3vw}b{display:block;margin:1vw 0;font-size:1.8vw}span{font-size:1.3vw;color:#546978}footer{background:#dce8e9;padding:1.4vw;border-radius:1vw;font-variant-numeric:tabular-nums}.night{background:#0b1825;color:white}.night main{background:linear-gradient(145deg,#102339,#415276)}.night article,.night footer{background:#1b3043}.night span{color:#bcd0dd}
+*{box-sizing:border-box}body{margin:0;background:#edf2f4;color:#162f40;font:1.55vw -apple-system,Arial,sans-serif;padding:2vw}header,footer,section{display:flex;align-items:center;justify-content:space-between}header{margin-bottom:1.5vw}strong{font-size:2vw}button{background:#12685d;color:white;border:0;font:bold 1.6vw Arial;padding:1.25vw 2vw;border-radius:4vw}main{position:relative;overflow:hidden;border-radius:2vw;background:linear-gradient(155deg,#275471,#82b3c3 63%,#ffdaaf);color:white;padding:3vw;height:23vw}svg{position:absolute;right:0;bottom:0;width:63%}#time{font-size:8vw;letter-spacing:-.45vw;font-weight:600}small{font-size:2vw;letter-spacing:0}section{gap:1vw;margin:1.4vw 0}article{background:white;flex:1;padding:1.5vw;border-radius:1.3vw}b{display:block;margin:1vw 0;font-size:1.8vw}span{font-size:1.3vw;color:#546978}footer{background:#dce8e9;padding:1.4vw;border-radius:1vw;font-variant-numeric:tabular-nums}.night{background:#0b1825;color:white}.night main,main.night{background:linear-gradient(145deg,#102339,#415276)}.night article,.night footer{background:#1b3043}.night span{color:#bcd0dd}
 
 #pairbox{overflow:auto}#pairform button{min-height:44px}
 @media(max-width:760px) and (orientation:portrait){
@@ -82,10 +82,17 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 const el=id=>document.getElementById(id)
 // Tesla is hidden until connected, and Fans until the app shares a reading. Add [id,title] here to show a card.
 document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['climateCard','🏠 ecobee'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'||id==='climateCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
-let lock,active=false
+let lock,active=false,here=null
+// The house turns to night when the sun is down, so its lights show as they do outside.
+// Without a location, go by the middle of this device's time zone.
+function drawSky(){
+ const year=new Date().getFullYear(), zone=Math.max(new Date(year,0).getTimezoneOffset(),new Date(year,6).getTimezoneOffset())
+ document.querySelector('main').classList.toggle('night',isDark(here||[38,-zone/4]))
+}
 function tick(){
  const d=new Date(),h=d.getHours()
  document.body.classList.toggle('night',h>=20||h<6)
+ drawSky()
  el('hello').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')
  el('time').innerHTML=(h%12||12)+':'+('0'+d.getMinutes()).slice(-2)+' <small>'+(h<12?'AM':'PM')+'</small>'
  el('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
@@ -370,6 +377,7 @@ async function showOutside(){
  const id=++outsideRun;outsideDue=Date.now()+120000
  try{
  const place=await findPlace()
+ if(place){here=place;drawSky()}
  if(id!==outsideRun||!place)return
  // Two decimals is about half a mile, which is plenty for weather.
  const spot=place.map(n=>+n.toFixed(2)).join(',')

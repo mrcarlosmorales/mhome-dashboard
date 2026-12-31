@@ -284,6 +284,12 @@ function spot(at,step,n,size,move){
 }
 const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 function fill(svg){svg.classList.add('house');svg.innerHTML=art}
+// Time between steps. At the lights' own speed a bounce takes up to two minutes to reach the end of the roof and looks like a slide,
+// so the drawing crosses in about 4 to 9 seconds. No bulb goes through its colors more than 2.5 times a second, to avoid flashing.
+function pace(now,n){
+ if(!now.speed)return 900
+ return 1000/(now.move==='bounce'?Math.min(n/(9-.5*now.speed),2.5*now.colors.length):now.speed*.55)
+}
 function light(svg,lamp){
  const g=svg&&svg.querySelector('.eaves')
  if(!g)return
@@ -302,7 +308,7 @@ function light(svg,lamp){
  for(let j=0;j<3;j++){const b=cells[i+j*n];b.style.setProperty('--c',dark?'#26303a':c[k]);b.style.display=dark&&j<2?'none':'';b.style.opacity=now.levels&&!dark?(j===0?.2:j===1?.45:1)*level:''}
  }}
  paint(0)
- if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},now.speed?1000/(now.speed*.55):900)}
+ if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},pace(now,n))}
 }
 // Send a look to the lights over the home Wi-Fi, then tell the service what they show now.
 // Home runs this for the light page, so it still finishes when that page is closed early.
