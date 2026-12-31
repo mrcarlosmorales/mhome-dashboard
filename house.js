@@ -273,23 +273,17 @@ function place(bulbs){
  return Array.from({length:n},(_,i)=>{let at=whole*(i+.5)/n, k=0;while(k<runs.length-1&&at>long[k])at-=long[k++];const [a,b,c,d]=runs[k], t=at/long[k];return [a+(c-a)*t,b+(d-b)*t]})
 }
 // Which color a moving light shows at one step, or -1 while it's dark.
-function spot(at,step,n,size,move){
+function spot(at,step,n,size,move,far){
  const wrap=v=>((v%size)+size)%size
  if(move==='slide')return wrap(at-step)
- // Runs the whole length of the roof, then back.
- if(move==='bounce'){const t=step%(2*n);return wrap(at-(t<n?t:2*n-t))}
+ // Each block of color moves right into the next block's place, then back, as the real lights do.
+ if(move==='bounce'){const t=step%(2*far);return wrap(at-(t<far?t:2*far-t))}
  if(move==='fill'){const t=step%(2*n);return t<n?(at<t?-1:wrap(at-t)):(at<=t-n?wrap(at-t):-1)}
  if(move==='wipe')return at<=step%(n+1)?wrap(at):-1
  return wrap(at+step)
 }
 const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)')
 function fill(svg){svg.classList.add('house');svg.innerHTML=art}
-// Time between steps. At the lights' own speed a bounce takes up to two minutes to reach the end of the roof and looks like a slide,
-// so the drawing crosses in about 4 to 9 seconds. No bulb goes through its colors more than 2.5 times a second, to avoid flashing.
-function pace(now,n){
- if(!now.speed)return 900
- return 1000/(now.move==='bounce'?Math.min(n/(9-.5*now.speed),2.5*now.colors.length):now.speed*.55)
-}
 function light(svg,lamp){
  const g=svg&&svg.querySelector('.eaves')
  if(!g)return
@@ -301,14 +295,14 @@ function light(svg,lamp){
  if(g.dataset.key===key)return
  g.dataset.key=key;clearInterval(g.timer)
  if(!lit)return
- const n=spots.length, c=now.colors.length?now.colors:['#fff1de'], cells=[...g.children]
+ const n=spots.length, c=now.colors.length?now.colors:['#fff1de'], cells=[...g.children], next=c.findIndex(x=>x!==c[0]), far=next<0?1:next
  const paint=step=>{for(let i=0;i<n;i++){
  // Sections stretch along the whole roof. A moving effect repeats its colors from bulb to bulb.
- const at=lamp.flip?n-1-i:i, k=now.moving?spot(at,step,n,c.length,now.move):Math.min(c.length-1,Math.floor(at*c.length/n)), dark=k<0||c[k]==='#000000', level=now.levels?.3+.7*now.levels[k]/100:1
+ const at=lamp.flip?n-1-i:i, k=now.moving?spot(at,step,n,c.length,now.move,far):Math.min(c.length-1,Math.floor(at*c.length/n)), dark=k<0||c[k]==='#000000', level=now.levels?.3+.7*now.levels[k]/100:1
  for(let j=0;j<3;j++){const b=cells[i+j*n];b.style.setProperty('--c',dark?'#26303a':c[k]);b.style.display=dark&&j<2?'none':'';b.style.opacity=now.levels&&!dark?(j===0?.2:j===1?.45:1)*level:''}
  }}
  paint(0)
- if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},pace(now,n))}
+ if(now.moving&&!(calm&&calm.matches)){let step=0;g.timer=setInterval(()=>{if(!svg.isConnected)clearInterval(g.timer);else if(!document.hidden)paint(++step)},now.speed?1000/(now.speed*.55):900)}
 }
 // Send a look to the lights over the home Wi-Fi, then tell the service what they show now.
 // Home runs this for the light page, so it still finishes when that page is closed early.

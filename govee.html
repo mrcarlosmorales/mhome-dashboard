@@ -141,7 +141,6 @@ function drawLook(){
  const known=window.house&&house.says(next), real=window.house&&lamp.on===true&&house.says(lamp), title=dirty()?'Preview':lamp.on===true?'On now':lamp.on===false?'Off':'Offline'
  words[0].textContent=title+(known&&(dirty()||lamp.on===true)?': '+known:'');el('tag').hidden=!dirty()
  words[1].textContent=(dirty()&&say!==problems.unsaved?lamp.on===false?'Your lights are off. Apply turns them on. ':real?'Your lights still show '+real+'. ':'Your lights haven’t changed yet. ':'')+(next.on&&seen.guess?'Govee shares only the name, so these colors and movement are a guess.':next.on&&seen.real?'These are Govee’s own colors. The movement here is simplified.':dirty()?'':near==='ok'?'Connected over your home Wi-Fi.':'As last reported by Govee or set here.')
- if(next.on&&seen.move==='bounce')words[1].textContent+=' The drawing bounces faster than your lights, so you can see it turn.'
  el('go').hidden=!dirty()&&!say
  el('apply').hidden=el('undo').hidden=!dirty();el('apply').disabled=el('undo').disabled=busy||lamp.on===null
  el('apply').textContent=busy?'Applying…':'Apply'
