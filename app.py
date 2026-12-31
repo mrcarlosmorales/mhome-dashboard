@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -247,6 +247,7 @@ def connections():
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
     if set_up("lg"): lg_live.start()
+    if set_up("tesla"): tesla_live.start()
     if set_up("govee"): govee_live.start()
     climate=climate_live.get(1) if set_up("ecobee") else {}
     extra=govee_lights.list()
@@ -264,6 +265,7 @@ def connections():
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
         "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
+        "tesla":tesla_facts(service),
         "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra),
             leaks={"live":leak_alerts.live,"total":len(leak_alerts.list())},lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
         "unifi":service(unifi_ready(),net,isp=net.get("isp")),
@@ -311,7 +313,7 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
-ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/tesla","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def application(env,start):
@@ -360,6 +362,10 @@ def handle(env,start):
         except ValueError: ask=None
         if not isinstance(ask,dict) or not isinstance(ask.get("light"),str): return reply("400 Bad Request")
         return reply("200 OK",govee_page(ask))
+    if path=="/tesla" and "state=" in env.get("QUERY_STRING",""):
+        # Tesla sends the owner's browser back here. The one-time state proves an owner started it.
+        if env["REQUEST_METHOD"]!="GET": return reply("405 Method Not Allowed")
+        return tesla_back(start,env.get("QUERY_STRING",""))
     if path=="/leaks":
         # Anyone who can see a leak warning can say it has been dealt with.
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
@@ -418,8 +424,10 @@ def handle(env,start):
         ask=ask if isinstance(ask,dict) else {}
         if not master and ask.get("step") in ("login","code","disconnect") and not confirmed(key,token,ask.get("confirm")):
             return reply("200 OK",{"result":"confirm"})
-        return reply("200 OK",{"result":login_step(ask)})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/temps","/connections"):
+        result=login_step(ask)
+        if result.startswith(tesla.SIGN_IN): return reply("200 OK",{"result":"open","url":result})
+        return reply("200 OK",{"result":result})
+    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/tesla","/temps","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -462,6 +470,7 @@ def handle(env,start):
     if path=="/water": return reply("200 OK",water_page())
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/climate": return reply("200 OK",{"climate":climate_live.get(12) if set_up("ecobee") else {"state":"off"}})
+    if path=="/tesla": return reply("200 OK",{"tesla":tesla_live.get(12) if set_up("tesla") else {"state":"off"}})
     if path=="/temps": return reply("200 OK",temps_page(env.get("QUERY_STRING","")))
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
@@ -476,6 +485,7 @@ def handle(env,start):
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
     if set_up("lg"): lg_live.start()
+    if set_up("tesla"): tesla_live.start()
     if set_up("govee"): govee_live.start()
     watts, lights, rheem = current(), light_data(), rheem_data()
     govee_state=govee_live.get(1) if set_up("govee") else None
@@ -483,6 +493,7 @@ def handle(env,start):
                             "internet":unifi_live.get(1) if unifi_ready() else None,
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
+                            "tesla":tesla_live.get(1) if set_up("tesla") else None,
                             "lg":lg_live.get(1) if set_up("lg") else None})
 
 # The last fan reading the app passed along. It is kept in the database so a restart doesn't lose it.
@@ -1259,6 +1270,40 @@ import thinq
 lg = thinq.ThinQ(vault)
 lg_live = Background("LG",lg.read,180)
 
+# Tesla charges by the reading, so it keeps its own clock: every 15 minutes at most, and within the monthly credit.
+import tesla
+from urllib.parse import parse_qs
+tesla_key = "mhome:tesla:v1"
+def tesla_recall():
+    row=db("HGET",tesla_key,"last")
+    try: return json.loads(vault.box().decrypt(row.encode())) if row else {}
+    except (logins.InvalidToken,ValueError): return {}
+tesla_car = tesla.Tesla(vault,tesla_recall,lambda value:db("HSET",tesla_key,"last",vault.box().encrypt(json.dumps(value).encode()).decode()),
+    os.getenv("DASHBOARD_DOMAIN","dashboard.themoraleshome.com"),
+    "https://"+os.getenv("RENDER_EXTERNAL_HOSTNAME","mhome-dashboard-mrcarlosmorales.onrender.com")+"/tesla")
+tesla_live = Background("Tesla",tesla_car.read,120)
+
+def tesla_facts(service):
+    row=tesla_live.get(1) if set_up("tesla") else {}
+    car=row.get("car") or {}
+    return service(set_up("tesla"),dict(row,state="ok" if row.get("state")=="asleep" else row.get("state","unavailable")),level=car.get("level"),charger=bool(row.get("charger")),paused=bool(row.get("paused")))
+
+def tesla_back(start, query):
+    asked={k:v[0] for k,v in parse_qs(query).items()}
+    try: result=tesla_car.finish(asked.get("state",""),asked.get("code",""))
+    except Exception as error:
+        print("Tesla back",type(error).__name__,flush=True)
+        result="failed"
+    if result=="ok": reread("tesla")
+    head,text={"ok":("Tesla is connected","You can close this page and go back to MHome."),
+        "late":("This took too long","Go back to MHome and connect Tesla again."),
+        "declined":("Tesla wasn\u2019t connected","The request wasn\u2019t approved. You can try again from MHome."),
+        "permission":("Tesla needs one more permission","Connect again from MHome, and leave Vehicle Information and Energy Product Information turned on."),
+        "none":("No car was found","That Tesla account has no car. Connect again with the account you use in the Tesla app.")}.get(result,("Tesla wasn\u2019t connected","Something went wrong. Wait a minute, then try again from MHome."))
+    start("200 OK",[("Content-Type","text/html; charset=utf-8"),("Cache-Control","no-store"),("Referrer-Policy","no-referrer"),("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'")])
+    return [('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MHome</title>'
+             '<body style="font:18px/1.5 -apple-system,Arial,sans-serif;background:#edf2f4;color:#162f40;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:28px">'+head+'</h1><p>'+text+'</p></body></html>').encode()]
+
 # Govee lights join the others. It decides for itself when a new reading is due.
 import govee
 roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
@@ -1305,7 +1350,7 @@ def all_lights():
     return lamp_cache+govee_lights.list()
 
 # Logging in from Settings. The email and password are used once and never saved or written to the log.
-LOGINS = ("sense","rheem","ecobee","lg","govee","unifi","mocreo","lights")
+LOGINS = ("sense","rheem","ecobee","lg","tesla","govee","unifi","mocreo","lights")
 sense_waiting = {}
 
 def login_facts(name):
@@ -1346,7 +1391,7 @@ def reread(name):
         mocreo_live.drop()
         for kept in (mocreo_found,mocreo_history,mocreo_signal): kept.clear()
     else:
-        live={"lg":lg_live,"govee":govee_live}.get(name,climate_live)
+        live={"lg":lg_live,"govee":govee_live,"tesla":tesla_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
         live.drop()
 
@@ -1445,6 +1490,11 @@ def login_step(ask):
             if name=="govee":
                 leak_alerts.restart()
                 leak_alerts.start()
+        elif step=="login" and name=="tesla":
+            client,secret=ask.get("client"),ask.get("token")
+            if not all(isinstance(v,str) and v.strip() for v in (client,secret)): return "token"
+            if not vault.allowed(name): return "wait"
+            result=tesla_car.begin(client,secret)
         elif step=="login" and name in RENDER_KEYS:
             if not vault.allowed(name): return "wait"
             result=connect_key(name,ask)
@@ -1467,6 +1517,7 @@ def login_step(ask):
             ended=False
             if name=="ecobee": ended=thermostats.forget()
             elif name=="lg": lg.forget()
+            elif name=="tesla": tesla_car.forget()
             elif name=="govee":
                 govee_lights.forget()
                 leak_alerts.forget()

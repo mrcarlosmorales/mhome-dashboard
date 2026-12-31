@@ -59,7 +59,7 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 
 .outs{display:flex;flex-wrap:wrap;gap:0 22px;margin:0;grid-column:1/-1}.outs[hidden]{display:none}.outs a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:#12685d}.night .outs a{color:#7fd1c4}#lights .outs a{color:#bcd9f5}
 </style>
-<script src="./house.js"></script><script src="./apps.js"></script>
+<script src="./house.js"></script><script src="./apps.js"></script><script src="./car.js"></script>
 <header><strong>MHome</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a></header>
 <main><svg id="homeart" viewBox="0 0 700 290" aria-hidden="true"></svg>
 <script>if(window.house)house.fill(document.getElementById('homeart'))</script>
@@ -84,7 +84,7 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 <script>
 const el=id=>document.getElementById(id)
 // Tesla is hidden until connected, and Fans until the app shares a reading. Add [id,title] here to show a card.
-document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['climateCard','🏠 ecobee'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'||id==='climateCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
+document.querySelector('section').innerHTML=[['senseCard','⚡ Sense'],['rheemCard','💧 Rheem'],['climateCard','🏠 ecobee'],['teslaCard','🚗 Tesla'],['fansCard','🌀 Fans'],['netCard','🌐 Internet']].map(([id,n])=>'<article id="'+id+'"'+(id==='fansCard'||id==='climateCard'||id==='teslaCard'?' hidden':'')+'>'+n+'<b>—</b><span>Not connected</span></article>').join('')
 let lock,active=false,here=null
 // The house turns to night when the sun is down, so its lights show as they do outside.
 // Without a location, go by the middle of this device's time zone.
@@ -198,7 +198,7 @@ function arranged(list,order,name){
  return [...list].sort((a,b)=>at(a)-at(b))
 }
 function placeCards(){
- const cards=el('cards'), tiles=arranged(['senseCard','rheemCard','climateCard','fansCard','netCard'],layout.cards,x=>x).map(el)
+ const cards=el('cards'), tiles=arranged(['senseCard','rheemCard','climateCard','teslaCard','fansCard','netCard'],layout.cards,x=>x).map(el)
  if(tiles.some((t,i)=>cards.children[i]!==t))cards.append(...tiles)
  const shown=tiles.filter(t=>!t.hidden)
  for(const t of tiles)t.classList.toggle('wide',shown.length%2===1&&t===shown[shown.length-1])
@@ -316,6 +316,15 @@ function drawRheem(r){
  const problems={loading:'Checking…',offline:'Water heater offline',missing:'No water heater found',login:'Check Rheem login',connect:'Log in again in Settings',unavailable:'Rheem unavailable'}
  card.querySelector('b').textContent=ok&&Number.isFinite(r.target)?r.target+'°F':'—'
  card.querySelector('span').textContent=ok?[lastRead(r),Number.isFinite(r.target)?'Set temp':'',r.mode,r.heating===true?'Heating':r.heating===false?'Idle':'',Number.isFinite(r.hot)?r.hot+'% hot water':''].filter(Boolean).join(' · ')||'Connected':r?problems[r.state]||'Rheem unavailable':'Not connected'
+}
+// The car on the driveway and its card. A public fast charger isn't the one on the wall, so that doesn't draw the cable.
+function drawTesla(r){
+ const card=el('teslaCard'), c=r&&r.car, home=!!c&&c.plugged===true&&!c.fast, known=!!c&&Number.isFinite(c.level)
+ card.hidden=!r;placeCards()
+ if(window.teslaArt)teslaArt(el('homeart'),c?{level:c.level,plugged:home,charging:home&&c.charging}:null)
+ card.querySelector('b').textContent=known?c.level+'%':'—'
+ const left=c&&c.left?(c.left>=60?Math.floor(c.left/60)+' hr ':'')+(c.left%60?c.left%60+' min ':'')+'left':'', late=c&&Date.now()/1000-c.at>7200
+ card.querySelector('span').textContent=c?[c.says,left,Number.isFinite(c.range)?Math.round(c.range)+' mi':'',c.locked===false?'Unlocked':'',late||r.old?'Last report '+readAt(c.at):''].filter(Boolean).join(' · '):r?({loading:'Checking…',asleep:'Asleep. Shows after it next wakes',connect:'Approve again in Settings'})[r.state]||'Tesla unavailable':'Not connected'
 }
 function drawClimate(r){
  const card=el('climateCard'), list=r&&r.state==='ok'&&r.list||[], first=list[0]
@@ -580,7 +589,7 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-const pages={energy:'Energy',water:'Water heater',climate:'ecobee',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light',temps:'Temperatures'}
+const pages={energy:'Energy',water:'Water heater',climate:'ecobee',tesla:'Tesla',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light',temps:'Temperatures'}
 // The app draws its own bar at the bottom. It needs to know what is open.
 const appBar=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.page
 let openNow='home'
@@ -594,14 +603,14 @@ function openPage(page,mark=''){
  const frame=document.createElement('iframe');document.body.classList.add('covered')
  frame.id='netFrame';frame.title=pages[page];
  document.body.appendChild(frame);openNow=page;tellApp()
- fresh([page+'.html','house.js','apps.js']).then(()=>{if(frame.isConnected)frame.src='./'+page+'.html'+mark})
+ fresh([page+'.html','house.js','apps.js','car.js']).then(()=>{if(frame.isConnected)frame.src='./'+page+'.html'+mark})
 }
 // This device may keep a page for ten minutes, so ask whether there is a newer one. Don't hold things up if that is slow.
 function fresh(files){
  return Promise.race([Promise.all(files.map(f=>fetch('./'+f,{cache:'no-cache'}).then(r=>r.arrayBuffer()).catch(()=>{}))),new Promise(done=>setTimeout(done,1500))])
 }
 // The same for Home itself, ready for the next time it opens.
-setTimeout(()=>fresh(['','house.js','apps.js']),8000)
+setTimeout(()=>fresh(['','house.js','apps.js','car.js']),8000)
 // In display mode and in the app, open over the dashboard so it keeps running underneath.
 function openOver(link,page){
  link.onclick=e=>{if(active||appBar){e.preventDefault();openPage(page)}}
@@ -611,7 +620,7 @@ el('check').onclick=e=>{if(active){e.preventDefault();openPage('settings','#conn
 // The name stays in the page address after the #, which is never sent anywhere.
 function openMarked(page,name){const mark='#'+encodeURIComponent(name);if(active||appBar)openPage(page,mark);else location.href='./'+page+'.html'+mark}
 function openLight(name){openMarked('govee',name)}
-for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['climateCard','climate','ecobee'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
+for(const [id,page,name] of [['senseCard','energy','Energy'],['rheemCard','water','Water heater'],['climateCard','climate','ecobee'],['teslaCard','tesla','Tesla'],['fansCard','fans','Fans'],['netCard','internet','Internet']]){
  const link=document.createElement('a')
  link.href='./'+page+'.html';link.setAttribute('aria-label','Open '+name.toLowerCase()+' details')
  openOver(link,page)
@@ -629,7 +638,7 @@ async function sense(){
  const id=++run, token=key, rev=revision, begun=Date.now()
  clearTimeout(nextCheck)
  guest(!token)
- if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Connect Sense');return}
+ if(!token){clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawTesla();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Connect Sense');return}
  let reply=null, done=false
  // A dead connection can hang, so look for an outage before the long backend limit ends.
  ;(async()=>{
@@ -649,7 +658,7 @@ async function sense(){
  if(rev===revision||!lights.length)drawLights(lights)
  if(lights.length)listen();else stopEvents()
  drawRheem(data.rheem)
- drawClimate(data.climate)
+ drawClimate(data.climate);drawTesla(data.tesla)
  showOutside()
  drawInternet(data.internet)
  drawTemps(data.temps)
@@ -657,7 +666,7 @@ async function sense(){
  drawLeaks(data.leaks)
  const broken=r=>!!r&&['login','key','unavailable','missing','connect'].includes(r.state)
  const kept=data.kept&&Number.isFinite(data.kept.watts)?data.kept:null
- const bad=!Number.isFinite(data.watts)&&!kept||!noSmart&&!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.lg,data.govee].some(broken)
+ const bad=!Number.isFinite(data.watts)&&!kept||!noSmart&&!lights.some(l=>!l.via&&typeof l.on==='boolean')||[data.rheem,data.internet,data.temps,data.climate,data.tesla,data.lg,data.govee].some(broken)
  el('net').classList.toggle('attn',bad);el('net').setAttribute('aria-label',bad?'Settings. A connection needs attention':'Settings');el('check').hidden=!bad;tellApp()
  if(!data.fans||!(fanSeen>data.fans.seen))drawFans(data.fans)
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
@@ -666,7 +675,7 @@ async function sense(){
  nextCheck=setTimeout(sense,61000);return
  }
  if(reply&&reply.status===401){
- clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
+ clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawTesla();noOutside();drawInternet();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')
  nextCheck=setTimeout(sense,61000);return
  }
  downSince=downSince||begun

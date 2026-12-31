@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Tesla · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{max-width:860px}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+.unit{margin:14px 0}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.now{font-size:64px;font-weight:600;line-height:1.05;letter-spacing:-2px}.doing{font-weight:600;padding:7px 14px;border-radius:18px;background:var(--tint)}.doing.heating{background:#b4471a;color:#fff}.doing.cooling{background:#1f69bd;color:#fff}.unit h3{font-size:16px;margin:18px 0 4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:16px}.facts small{color:var(--soft);display:block}.facts b{font-size:20px}.line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--grid)}.line span:last-child{text-align:right}.line small{color:var(--soft);display:block}.warnbox{background:#fff1d6;color:#5b3c00;border-radius:12px;padding:10px 14px;margin-top:12px}.night .warnbox{background:#4a3812;color:#ffe6b0}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:.55}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+#art{display:flex;align-items:center;gap:26px;max-width:860px;margin:14px 0;background:linear-gradient(160deg,#c9d2d8,#eef2f4)}#art[hidden]{display:none}.night #art{background:linear-gradient(160deg,#101a24,#2a3b4b)}#car{width:230px;flex:none}#charge{flex:1;min-width:0}#level{font-size:64px;line-height:1;letter-spacing:-2px}#bar{position:relative;height:18px;border-radius:9px;background:#0002;margin:14px 0 16px}.night #bar{background:#fff3}#fill{display:block;height:100%;border-radius:9px;background:#1fa35b}#fill.low{background:#d6402b}#mark{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--ink)}.doing.on{background:#157a43;color:#fff}#says{display:inline-block}.facts b.bad{color:#a3341f}.night .facts b.bad{color:#ffb4a1}
+@media(max-width:640px){#art{gap:16px}#car{width:128px}#level{font-size:46px}body{padding:12px 14px 30px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="title">Tesla</h1><a class="out" data-app="tesla" hidden></a></header><script src="./apps.js"></script><script src="./car.js"></script>
+<div id="alert" role="alert" hidden></div>
+<div id="art" class="card" hidden><svg id="car" viewBox="-14 -6 148 142" role="img" aria-label="Model Y seen from behind"></svg><div id="charge"><b id="level"></b><div id="bar"><i id="fill"></i><i id="mark"></i></div><span id="says" class="doing"></span></div></div>
+<div id="tiles"></div>
+<p class="note" id="when"></p>
+<p class="note">View only. MHome can’t unlock, start or locate the car.</p>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let timer, run=0, fails=0, last=null
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const known=Number.isFinite, whole=t=>Math.round(t)+'°F', at=s=>{const d=new Date(s*1000), t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+t}
+const span=m=>(m>=60?Math.floor(m/60)+' hr ':'')+(m%60?m%60+' min':'').trim()
+const words={off:'Tesla isn’t set up yet. The owner can connect it in Settings, under Connections.',connect:'Tesla needs to be approved again. The owner can do that in Settings, under Connections.',loading:'Checking…',asleep:'Your car is asleep. Its details show here after it next wakes up.'}
+function card(title,facts){const c=make('div',undefined,'card unit'), f=make('div',undefined,'facts');c.append(make('h2',title),f);for(const [a,b,bad] of facts.filter(x=>x&&x[1])){const d=make('div');d.append(make('small',a),make('b',b,bad?'bad':undefined));f.append(d)}return f.childElementCount?c:''}
+function draw(){
+ const c=last&&last.car, p=last&&last.charger, out=[]
+ el('art').hidden=!c
+ if(c){
+ el('title').textContent=c.name||'Tesla'
+ teslaArt.alone(el('car'),c)
+ el('level').textContent=known(c.level)?c.level+'%':'—';el('fill').style.width=(c.level||0)+'%';el('fill').classList.toggle('low',c.level<=20)
+ el('mark').hidden=!known(c.limit);el('mark').style.left=(c.limit||0)+'%'
+ el('says').textContent=[c.says,c.left?span(c.left)+' left':''].filter(Boolean).join(' · ');el('says').classList.toggle('on',c.charging)
+ out.push(card('Battery',[['Range',known(c.range)?Math.round(c.range)+' mi':''],['Charge limit',known(c.limit)?c.limit+'%':''],['Charging at',c.charging&&known(c.power)?c.power+' kW':''],['Added this charge',known(c.added)&&c.added>0?c.added+' kWh':'']]))
+ }
+ if(p)out.push(card('Home charger',[['Status',p.watts>50?'Charging':'Not charging'],['Power now',p.watts>=1000?(p.watts/1000).toFixed(1)+' kW':p.watts+' W'],['Read',at(p.at)]]))
+ if(c){
+ out.push(card('Car',[['Doors',c.locked===true?'Locked':c.locked===false?'Unlocked':'',c.locked===false],['Inside',known(c.inside)?whole(c.inside):''],['Outside',known(c.outside)?whole(c.outside):''],['Odometer',known(c.miles)?c.miles.toLocaleString()+' mi':'']]))
+ if(c.tires){const t=card('Tire pressure',['Front left','Front right','Rear left','Rear right'].map((n,i)=>[n,known(c.tires[i])?Math.round(c.tires[i])+' psi':'—']));if(c.soft)t.append(make('div','⚠️ The car is reporting low tire pressure.','warnbox'));out.push(t)}
+ }
+ el('tiles').replaceChildren(...out.filter(Boolean))
+ el('when').textContent=!last?'':c?'The car last reported at '+at(c.at)+'. MHome checks about every 15 minutes and never wakes it.'+(last.paused?' Checks are paused until next month to stay within Tesla’s free credit.':''):words[last.state]||'Tesla isn’t responding. MHome will keep trying.'
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/tesla',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){fails=0;last=next.tesla;warn(last.old?'Tesla isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.tesla.state==='loading'?4000:60000);return}
+ if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(last)draw()
+ if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+load()
+</script>
+</body></html>
