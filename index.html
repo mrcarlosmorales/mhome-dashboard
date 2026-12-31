@@ -57,7 +57,7 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 @media(max-width:760px) and (orientation:portrait){body:not(.guest):not(.app) main{margin:-14px -14px 12px;border-radius:0 0 18px 18px}#act{right:14px;top:auto;bottom:12px;display:block}#check{font-size:15px;padding:8px 16px;border-radius:22px}main~#alert,main~#renew{margin:12px 0}#more{margin-top:14px}}
 
 
-.outs{display:flex;flex-wrap:wrap;gap:0 22px;margin:0;grid-column:1/-1}.outs[hidden]{display:none}.outs a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:#12685d}.night .outs a{color:#7fd1c4}#lights .outs a{color:#bcd9f5}
+.outs{display:flex;flex-wrap:wrap;gap:0 22px;margin:0;grid-column:1/-1}.outs[hidden]{display:none}.outs a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:#12685d}.night .outs a{color:#7fd1c4}
 </style>
 <script src="./house.js"></script><script src="./apps.js"></script><script src="./car.js"></script>
 <header><strong>MHome</strong><a class="enter" href="./login.html">Log in</a><a class="enter second" href="./login.html#register">Register</a></header>
@@ -70,7 +70,7 @@ body:not(.guest):not(.app) main{margin:-2vw -2vw 1vw;border-radius:0 0 2vw 2vw}}
 <div id="landing"><h1>Your home, at a glance</h1><p id="landingNote">MHome is a private dashboard. Access is by invitation only.</p><button id="pairThis" class="quiet">Pair a display</button></div>
 <aside id="lights" aria-label="Lights">
 <div class="ltop"><h2>Lights</h2><div id="lightCount" aria-live="polite"></div></div>
-<div id="rooms"></div><p class="outs" hidden></p></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><div id="leaks" role="region" aria-label="Leak detectors" hidden></div><section id="cards"></section>
+<div id="rooms"></div></aside><div id="temps" role="region" aria-label="Temperatures" hidden></div><div id="lg" role="region" aria-label="Appliances" hidden></div><div id="leaks" role="region" aria-label="Leak detectors" hidden></div><section id="cards"></section>
 <nav id="more" aria-label="More"><a id="net" href="./settings.html" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.2 19.4l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Settings</a></nav>
 <audio loop id="audio" playsinline></audio>
 <div id="pairbox" hidden style="position:fixed;inset:0;background:#102339bb;z-index:5">
@@ -267,8 +267,6 @@ function drawLights(values=[]){
  }else rooms.appendChild(tile)
  if(i===focused&&can)tile.focus()
  })
- const line=el('lights').querySelector('.outs'), ids=[values.some(l=>l.via!=='govee')&&'lights',values.some(l=>l.via==='govee')&&'govee'].filter(Boolean)
- if(line.dataset.ids!==ids.join()){line.dataset.ids=ids.join();outs(line,ids)}
  drawRoof()
 }
 // The chosen roof lights, drawn along the front of the house as they look now.
