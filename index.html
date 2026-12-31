@@ -536,9 +536,16 @@ function openPage(page,mark=''){
  if(!pages[page])return
  closeInternet()
  const frame=document.createElement('iframe');document.body.classList.add('covered')
- frame.id='netFrame';frame.title=pages[page];frame.src='./'+page+'.html'+mark
+ frame.id='netFrame';frame.title=pages[page];
  document.body.appendChild(frame);openNow=page;tellApp()
+ fresh([page+'.html','house.js']).then(()=>{if(frame.isConnected)frame.src='./'+page+'.html'+mark})
 }
+// This device may keep a page for ten minutes, so ask whether there is a newer one. Don't hold things up if that is slow.
+function fresh(files){
+ return Promise.race([Promise.all(files.map(f=>fetch('./'+f,{cache:'no-cache'}).then(r=>r.arrayBuffer()).catch(()=>{}))),new Promise(done=>setTimeout(done,1500))])
+}
+// The same for Home itself, ready for the next time it opens.
+setTimeout(()=>fresh(['','house.js']),8000)
 // In display mode and in the app, open over the dashboard so it keeps running underneath.
 function openOver(link,page){
  link.onclick=e=>{if(active||appBar){e.preventDefault();openPage(page)}}
