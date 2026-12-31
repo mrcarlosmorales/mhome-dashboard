@@ -24,6 +24,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 <header><a id="back" href="./">‹ Home</a><h1>Internet</h1><a class="out" data-app="unifi" hidden></a></header><script src="./apps.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
+<p class="note" id="about" style="margin:0 0 14px">These speeds are what your home is using, not the fastest your connection can go.</p>
 <div id="ranges" role="group" aria-label="Time range"></div>
 <div id="charts">
 <div class="card"><div class="top"><h2>Traffic (Mbps)</h2><div class="legend"><span><i class="key" style="background:var(--down)"></i>Download</span><span><i class="key" style="background:var(--up)"></i>Upload</span></div></div><div class="plot" id="traffic"></div><p class="note" id="peaks"></p></div>
@@ -56,7 +57,7 @@ function tiles(list){
  const live=data.live||{}, pick=k=>list.map(p=>p[k]).filter(num), up=pick('uptime'), loss=pick('loss'), lag=pick('delay')
  // Without live speeds, show the newest point from the history and say what it is.
  const newest=data.history&&data.history.state==='ok'?list.filter(p=>num(p.down)&&num(p.up)).pop():null, recent=newest&&Date.now()-newest.t<2*data.history.step*1000+900000?newest:null, ago=recent?data.history.step<3600?' · '+data.history.step/60+' min average':' · hourly average':''
- const speeds=(name,now,k)=>num(now)?[name+' now',mbps(now/1e6)+' Mbps']:recent?[name+ago,mbps(recent[k])+' Mbps']:[name+' now','—']
+ const speeds=(name,now,k)=>num(now)?[name+'ing now',mbps(now/1e6)+' Mbps']:recent?[name+ago,mbps(recent[k])+' Mbps']:[name+'ing now','—']
  const status={online:'Online',down:'Down',key:'Check UniFi key',loading:'Checking…',unknown:'Unknown'}
  const items=[['Status'+(live.isp?' · '+live.isp:''),data.live?status[live.state]||'UniFi unavailable':'Not connected'],
  speeds('Download',live.down,'down'),speeds('Upload',live.up,'up'),

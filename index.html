@@ -631,7 +631,7 @@ function drawInternet(r){
  const notes={loading:'Checking…',key:'Check UniFi key',unavailable:'UniFi unavailable',unknown:'Status unknown',down:'Home internet unreachable'}
  card.classList.toggle('bad',!!r&&r.state==='down')
  card.querySelector('b').textContent=r&&states[r.state]||'—'
- card.querySelector('span').textContent=!r?'Not connected':lastRead(r)?lastRead(r)+'. Checking again…':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?('↓ '+speed(r.down)).replace(/ /g,'\u00a0')+' · '+('↑ '+speed(r.up)).replace(/ /g,'\u00a0'):r.isp||'Connected'
+ card.querySelector('span').textContent=!r?'Not connected':lastRead(r)?lastRead(r)+'. Checking again…':r.state!=='online'?notes[r.state]||'UniFi unavailable':Number.isFinite(r.down)&&Number.isFinite(r.up)?'Using now: '+('↓ '+speed(r.down)).replace(/ /g,'\u00a0')+' · '+('↑ '+speed(r.up)).replace(/ /g,'\u00a0'):r.isp||'Connected'
 }
 function closeInternet(){sessionStorage.removeItem('mhome-open');const frame=el('netFrame');if(frame)frame.remove();document.body.classList.remove('covered');openNow='home';tellApp()}
 function drawUnifi(r){
