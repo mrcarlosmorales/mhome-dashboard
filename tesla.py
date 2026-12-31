@@ -15,7 +15,7 @@ SIGN_IN = "https://auth.tesla.com/oauth2/v3/authorize"
 TOKENS = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
 API = "https://fleet-api.prd.na.vn.cloud.tesla.com"
 SCOPES = "openid offline_access vehicle_device_data energy_device_data"
-CAR_EVERY, CHARGER_EVERY = 900, 1800
+CAR_EVERY, CHARGER_EVERY, STALE = 900, 1800, 3600
 # The credit covers about 5,000 readings a month.
 MONTHLY = 4600
 STATES = {"Charging":"Charging","Starting":"Starting to charge","Complete":"Charging complete","Stopped":"Plugged in, not charging",
@@ -173,12 +173,13 @@ class Tesla:
         if answer.status_code!=200: raise Problem(str(answer.status_code))
         return answer.json().get("response")
 
-    def read_car(self, vin):
+    def read_car(self, vin, direct=False):
         # The car's last report. This never wakes it.
-        try: return car_view(self.get("/api/1/vehicles/"+vin+"/vehicle_data_cached") or {})
-        except Problem as problem:
-            if problem.code not in ("404","412"): raise
-        # Some cars have no saved report. This one asks the car, and a sleeping car stays asleep.
+        if not direct:
+            try: return car_view(self.get("/api/1/vehicles/"+vin+"/vehicle_data_cached") or {})
+            except Problem as problem:
+                if problem.code not in ("404","412"): raise
+        # This one asks the car itself, for when there is no saved report or it is old. A sleeping car stays asleep.
         try: return car_view(self.get("/api/1/vehicles/"+vin+"/vehicle_data?endpoints=charge_state%3Bclimate_state%3Bvehicle_state") or {})
         except Problem as problem:
             if problem.code!="408": raise
@@ -208,7 +209,14 @@ class Tesla:
             try:
                 if due("asked",CAR_EVERY):
                     kept["asked"] = now
-                    kept["car"] = self.read_car(saved["car"]) or kept.get("car")
+                    old = kept.get("car")
+                    # An awake car can go hours without a new saved report. Tesla wants direct readings to be rare,
+                    # so ask at most once an hour, in place of the usual check so it doesn't use more of the credit.
+                    direct = bool(old) and now-old["at"]>STALE and not 0<=now-kept.get("direct",0)<STALE-5
+                    if direct: kept["direct"] = now
+                    new = self.read_car(saved["car"],direct)
+                    # The saved report can be older than what the car just said.
+                    if new and (not old or new["at"]>=old["at"]): kept["car"] = new
                 if saved.get("home") and due("plug",CHARGER_EVERY):
                     kept["plug"] = now
                     try: kept["charger"] = self.read_charger(saved["home"])
