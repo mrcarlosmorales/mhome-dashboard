@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.19.1"
+VERSION = "1.20.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -313,7 +313,7 @@ def site(env):
     origin=env.get("HTTP_ORIGIN","")
     return origin if origin in accounts.ORIGINS else accounts.ORIGINS[0]
 
-ROUTES = ("/sense","/events","/internet","/energy","/water","/light","/govee","/leaks","/laundry","/tesla","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
+ROUTES = ("/sense","/events","/internet","/unifi","/energy","/water","/light","/govee","/leaks","/laundry","/tesla","/fans","/climate","/temps","/login","/connections","/lights","/code","/pair","/devices","/revoke")+accounts.PATHS
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def application(env,start):
@@ -427,7 +427,7 @@ def handle(env,start):
         result=login_step(ask)
         if result.startswith(tesla.SIGN_IN): return reply("200 OK",{"result":"open","url":result})
         return reply("200 OK",{"result":result})
-    if path not in ("/sense","/events","/internet","/energy","/water","/fans","/climate","/laundry","/tesla","/temps","/connections"):
+    if path not in ("/sense","/events","/internet","/unifi","/energy","/water","/fans","/climate","/laundry","/tesla","/temps","/connections"):
         if env["REQUEST_METHOD"]!="POST": return reply("405 Method Not Allowed")
         if path!="/pair" and not admin:
             admin=bool(people.owner(key,token))
@@ -479,6 +479,7 @@ def handle(env,start):
     if path=="/temps": return reply("200 OK",temps_page(env.get("QUERY_STRING","")))
     if path=="/internet":
         return reply("200 OK",internet_page(env.get("QUERY_STRING","")))
+    if path=="/unifi": return reply("200 OK",unifi_page())
     if path=="/connections":
         owner,services=admin or owner_login(key,token),connections()
         if owner:
@@ -486,7 +487,9 @@ def handle(env,start):
             services["lights"]["ends"]=plan_end()
         return reply("200 OK",{"owner":owner,"services":services,"version":VERSION,"confirmed":owner and (admin or just_logged_in(key,token))})
     # Start the UniFi reading first so it runs while Sense and lights are read.
-    if unifi_ready(): unifi_live.start()
+    if unifi_ready():
+        unifi_live.start()
+        unifi_clients.start()
     if mocreo_ready(): mocreo_live.start()
     if set_up("ecobee"): climate_live.start()
     if set_up("lg"): lg_live.start()
@@ -496,6 +499,7 @@ def handle(env,start):
     govee_state=govee_live.get(1) if set_up("govee") else None
     return reply("200 OK", {"watts":watts,"kept":sense_kept(),"govee":govee_state,"sense":"ok" if watts is not None else sense_state if set_up("sense") else "off","lights":lights+govee_lights.list(),"smart":set_up("lights"),"control":True,"plan":plan_end(),"leaks":leaks_now(),"rheem":rheem,"fans":fans_data(),
                             "internet":unifi_live.get(1) if unifi_ready() else None,
+                            "unifi":unifi_summary(),
                             "temps":mocreo_live.get(1) if mocreo_ready() else None,
                             "climate":climate_live.get(1) if set_up("ecobee") else None,
                             "tesla":tesla_live.get(1) if set_up("tesla") else None,
@@ -1139,9 +1143,54 @@ def read_clients():
                      "kind":"gateway" if g["id"]==main else next((k for k in ("gateway","accessPoint","switching") if k in (g.get("features") or [])),"")}
                     for g in gear]}
 
+WIFI = {"802.11n":"Wi-Fi 4","802.11ac":"Wi-Fi 5","802.11ax":"Wi-Fi 6","802.11be":"Wi-Fi 7"}
+
+def gear_details(home, site, row, main, names):
+    """One piece of equipment. Leaves out IDs, hardware addresses and IP addresses, and anything UniFi doesn't send."""
+    features=row.get("features") or []
+    one={"name":names[row["id"]] or "UniFi device","model":str(row.get("model") or "")[:60],"state":str(row.get("state") or "")[:40],
+         "kind":"gateway" if row["id"]==main else next((k for k in ("gateway","accessPoint","switching") if k in features),"")}
+    if type(row.get("firmwareUpdatable")) is bool: one["update"]=row["firmwareUpdatable"]
+    if row.get("firmwareVersion"): one["firmware"]=str(row["firmwareVersion"])[:30]
+    def ask(rest):
+        try: return local_get(home,"/"+site+"/devices/"+row["id"]+rest)
+        except UnifiKey: raise
+        except Exception: return {}
+    more=ask("")
+    one["via"]=names.get((more.get("uplink") or {}).get("deviceId"),"")
+    faces=more.get("interfaces") if isinstance(more.get("interfaces"),dict) else {}
+    one["ports"]=[{"n":p.get("idx"),"on":p.get("state")=="UP","speed":number(p.get("speedMbps")),
+                   "power":(p.get("poe") or {}).get("state")=="UP"} for p in (faces.get("ports") or [])[:64]]
+    if row.get("state")!="ONLINE": return one
+    now=ask("/statistics/latest")
+    one.update(uptime=number(now.get("uptimeSec")),cpu=number(now.get("cpuUtilizationPct")),memory=number(now.get("memoryUtilizationPct")))
+    if one["kind"]=="gateway":
+        uplink=now.get("uplink") or {}
+        one.update(down=number(uplink.get("rxRateBps")),up=number(uplink.get("txRateBps")))
+    retries={r.get("frequencyGHz"):number(r.get("txRetriesPct")) for r in (now.get("interfaces") or {}).get("radios") or []}
+    one["radios"]=[{"band":r.get("frequencyGHz"),"channel":number(r.get("channel")),"width":number(r.get("channelWidthMHz")),
+                    "type":WIFI.get(r.get("wlanStandard"),""),"retries":retries.get(r.get("frequencyGHz"))}
+                   for r in (faces.get("radios") or [])[:8] if number(r.get("frequencyGHz")) is not None]
+    return one
+
+def read_gear():
+    from concurrent.futures import ThreadPoolExecutor
+    home=find_home()
+    site=find_local(home)["site"]
+    rows=[r for r in local_get(home,"/"+site+"/devices",{"limit":200})["data"] if re.fullmatch(r"[A-Za-z0-9-]{1,64}",str(r.get("id")))][:60]
+    names={r["id"]:str(r.get("name") or r.get("model") or "")[:80] for r in rows}
+    main=(find_gateway(rows) or {}).get("id")
+    # A few at a time, so a large network doesn't send UniFi everything at once.
+    with ThreadPoolExecutor(4) as pool: found=list(pool.map(lambda r:gear_details(home,site,r,main,names),rows))
+    order={"gateway":0,"switching":1,"accessPoint":2}
+    found.sort(key=lambda g:(order.get(g["kind"],3),g["name"].lower()))
+    tell_once("UniFi equipment shares "+", ".join(sorted({k for g in found for k,v in g.items() if v not in (None,"",[])})))
+    return {"state":"ok","list":found}
+
 # Whether the internet is up matters more by the minute, so an old answer is dropped sooner.
 unifi_live = Background("live",read_live,50,600)
 unifi_clients = Background("devices",read_clients,55)
+unifi_gear = Background("equipment",read_gear,55)
 unifi_history = {span:Background(span,(lambda s:lambda:read_history(s))(span),300 if span=="24h" else 900)
                  for span in UNIFI_RANGES}
 
@@ -1400,7 +1449,7 @@ def reread(name):
         water_usage.drop()
     elif name=="lights": reread_lights()
     elif name=="unifi":
-        readers=(unifi_live,unifi_clients,*unifi_history.values())
+        readers=(unifi_live,unifi_clients,unifi_gear,*unifi_history.values())
         for part in readers:
             if part.busy: part.idle.wait(5)
         with unifi_lock:
@@ -1626,10 +1675,23 @@ def internet_page(query):
     span=query[6:] if query.startswith("range=") else "24h"
     if span not in UNIFI_RANGES: span="24h"
     if not unifi_ready(): return {"range":span,"live":None}
-    parts={"live":unifi_live,"history":unifi_history[span],"devices":unifi_clients}
+    parts={"live":unifi_live,"history":unifi_history[span]}
     for part in parts.values(): part.start()
     until=time.monotonic()+12
     return dict({name:part.get(max(0,until-time.monotonic())) for name,part in parts.items()},range=span)
+
+def unifi_page():
+    if not unifi_ready(): return {"devices":None,"gear":None}
+    unifi_gear.start()
+    return {"devices":unifi_clients.get(12),"gear":unifi_gear.get(8)}
+
+def unifi_summary():
+    """What the UniFi card on Home needs, without the names of anyone's devices."""
+    if not unifi_ready(): return None
+    found=unifi_clients.get(1)
+    if found.get("state")!="ok": return {"state":found.get("state")}
+    return {"state":"ok","total":found["total"],"gear":[{"name":g["name"],"state":g["state"]} for g in found["gear"]],
+            **({"old":found["old"]} if found.get("old") else {})}
 
 # Each alert says which device changed. One that can't be used leads to a signed GET instead.
 from websocket import WebSocketApp

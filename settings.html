@@ -54,7 +54,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.19.1'
+const version='1.20.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -68,7 +68,7 @@ function page(){
  if(at==='arrange')arrange()
 }
 const groups={blocks:'Sections',cards:'Cards',lights:'Lights',temps:'Temperatures',lg:'Appliances',leaks:'Leak detectors'}
-const fixed={blocks:[['lights','Lights'],['temps','Temperatures'],['lg','Appliances'],['leaks','Leak detectors'],['cards','Cards']],cards:[['senseCard','Sense'],['rheemCard','Rheem'],['climateCard','ecobee'],['teslaCard','Tesla'],['fansCard','Fans'],['netCard','Internet']]}
+const fixed={blocks:[['lights','Lights'],['temps','Temperatures'],['lg','Appliances'],['leaks','Leak detectors'],['cards','Cards']],cards:[['senseCard','Sense'],['rheemCard','Rheem'],['climateCard','ecobee'],['teslaCard','Tesla'],['fansCard','Fans'],['netCard','Internet'],['unifiCard','UniFi']]}
 let tiles=null
 function saved(){try{return JSON.parse(localStorage.getItem('mhome-layout'))||{}}catch(e){return {}}}
 function store(layout){
@@ -138,7 +138,7 @@ const kinds={
  lights:{sees:'The names of your lights and switches, and whether they’re on',safe:'Uses a developer key for your Smart Life account, never your password.',icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  fans:{sees:'Each fan’s name, room, speed and light',safe:'Your Bond access code stays in the app on your iPhone or iPad. It’s never sent to MHome’s service.',icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'Buttons in the iPhone and iPad app, view only elsewhere',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
  mocreo:{sees:'Temperature, humidity and battery of each sensor',safe:'Uses a key from Mocreo, never your password.',icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
- unifi:{sees:'Whether your internet is up, its speed, and the names of connected devices',safe:'Uses a key from UniFi, never your password. MHome never sees which websites anyone visits.',icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
+ unifi:{sees:'Whether your internet is up, its speed, your UniFi equipment, and the names of connected devices',safe:'Uses a key from UniFi, never your password. MHome never sees which websites anyone visits.',icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
 }
 const isGood=(id,s)=>good.includes(s.state)&&!(id==='fans'&&Date.now()/1000-s.seen>86400)
 const label=(id,s)=>!good.includes(s.state)?words[s.state]||'Not responding':isGood(id,s)?s.old?'Trying again':'Connected':'No recent reading'

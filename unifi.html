@@ -1,0 +1,206 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>UniFi · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+#ranges{display:flex;gap:8px;margin:0 0 12px}button{font:600 15px Arial;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--soft);background:none;color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:#12685d;border-color:#12685d;color:#fff}
+.card{margin-bottom:12px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.legend{display:flex;gap:16px;color:var(--soft);font-size:14px}.key{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.plot{position:relative}.plot svg{display:block;width:100%;touch-action:pan-y}.plot svg:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.plot text{fill:var(--soft);font-size:13px}.tip{position:absolute;top:4px;pointer-events:none;background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:8px 11px;font-size:14px;box-shadow:0 3px 12px #0003;white-space:nowrap}.tip div{color:var(--soft)}.tip b{color:var(--ink)}
+.dim{opacity:.5}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+#tools{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}#tools input,#tools select{font:15px Arial;min-height:44px;border-radius:12px;border:1px solid var(--soft);background:var(--card);color:var(--ink);padding:0 12px}#tools input{flex:1;min-width:170px}#kinds{display:flex;gap:8px;flex-wrap:wrap}
+.row{display:grid;grid-template-columns:44px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:0 14px;align-items:center;min-height:60px;padding:8px 6px;border-top:1px solid var(--grid)}.row>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row:not(.head):hover{background:var(--hover)}
+.head{min-height:0;border:0;color:var(--soft);font-size:13px;padding:4px 6px}.ico{width:44px;height:44px;border-radius:12px;background:var(--tint);color:var(--down);display:grid;place-items:center}.ico svg{width:25px;height:25px}
+.who b{display:block;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.who small{display:none;color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis}.link{display:flex;align-items:center;gap:7px}.link svg{width:18px;height:18px;flex:none;color:var(--soft)}.guest{font-size:12px;border:1px solid var(--soft);border-radius:9px;padding:1px 7px;margin-left:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#0aac23;margin-right:7px}.dot.off{background:#dc3c3d}.dot.busy{background:#fbb315}#gear .row{grid-template-columns:44px minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.2fr)}
+.scroll{max-height:320px;overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}th,td{text-align:right;padding:6px 8px;border-top:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:900px){#tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){body{padding:12px 14px 30px}#tiles{grid-template-columns:1fr 1fr}.row,#gear .row{grid-template-columns:44px minmax(0,1fr) auto}.head,.row .via,.row .link,.row .model{display:none!important}.who small{display:block}}
+[hidden]{display:none!important}.new{display:block;color:#8a5a00;font-size:13px}.night .new{color:#ffd27a}#tiles{grid-template-columns:repeat(4,1fr)}button.row{width:100%;border-radius:0;border:0;border-top:1px solid var(--grid);text-align:left;font:16px/1.4 -apple-system,Arial,sans-serif;color:inherit;padding:8px 6px}#gear button.row{grid-template-columns:56px minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.3fr) 14px}#gear button.row:first-child{border-top:0}.pic{width:56px;height:44px}.pic svg{width:100%;height:100%;display:block}.arrow{color:var(--soft);font-size:22px}
+.show{display:flex;align-items:center;gap:26px}.show .pic{width:190px;height:150px;flex:none}.show b{display:block;font-size:34px;line-height:1.15}.show small{color:var(--soft);font-size:16px}.pill{display:inline-block;margin-top:10px;border-radius:20px;padding:6px 14px;font-weight:600;background:#127a43;color:#fff}.pill.off{background:#b3261e}.pill.busy{background:#fbb315;color:#2b1d00}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:16px}.facts small{display:block;color:var(--soft)}.facts b{font-size:19px}.facts b.up{color:#8a5a00}.night .facts b.up{color:#ffd27a}
+.ports{display:flex;flex-wrap:wrap;gap:8px}.port{width:74px;border-radius:12px;border:1px solid var(--grid);padding:8px 4px;text-align:center;font-size:13px;color:var(--soft)}.port b{display:block;font-size:17px;color:inherit}.port.on{background:#127a43;border-color:#127a43;color:#fff}.port.slow{background:#8a5a00;border-color:#8a5a00;color:#fff}
+.shell{fill:#f7f9fa;stroke:#9fb0bb;stroke-width:1.500}.shade{fill:#dfe6ea}.dark{fill:#22384a}.led{fill:#2f8df5}.led.off{fill:#9aa8b1}.hole{fill:#5b6d79}
+@media(max-width:640px){#tiles{grid-template-columns:1fr 1fr}#gear button.row{grid-template-columns:56px minmax(0,1fr) auto 12px}#gear .new{display:none}#gear .who small{white-space:normal}.show{gap:16px}.show .pic{width:116px;height:96px}.show b{font-size:25px}.port{width:62px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="title">UniFi</h1><a class="out" data-app="unifi" hidden></a></header><script src="./apps.js"></script>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<div class="card" id="gearbox" hidden><div class="top"><h2>Equipment</h2></div><div id="gear"></div></div>
+<div id="one" hidden></div>
+<div class="card"><div class="top"><h2>Connected devices</h2><span class="note" id="devcount" style="margin:0"></span></div><div id="tools" hidden><div id="kinds" role="group" aria-label="Show devices"></div><input id="search" type="search" placeholder="Search devices" aria-label="Search devices"><select id="order" aria-label="Sort devices"><option value="name">Sort: Name</option><option value="new">Sort: Newest first</option><option value="via">Sort: Connected to</option></select></div><div id="devices"></div></div>
+<p class="note" id="foot"></p>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let data=null, timer, run=0, fails=0, open=''
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const num=v=>Number.isFinite(v)
+const mbps=m=>(m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+// The open piece of equipment stays in the address after the #, which is never sent anywhere.
+try{open=decodeURIComponent(location.hash.slice(1))}catch(e){}
+function go(name){
+ open=name;const mark=name?'#'+encodeURIComponent(name):''
+ history.replaceState(null,'',location.pathname+location.search+mark)
+ try{if(parent!==window&&sessionStorage.getItem('mhome-open'))sessionStorage.setItem('mhome-open',JSON.stringify(['unifi',mark]))}catch(e){}
+ el('search').value='';shown='ALL';draw();scrollTo(0,0);(name?el('back'):el('title')).focus({preventScroll:true})
+}
+el('title').tabIndex=-1;el('title').style.outline='none'
+el('back').onclick=e=>{if(open){e.preventDefault();go('');return}if(parent!==window){e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}}
+const shapes={
+ phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+ tablet:'<rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+ laptop:'<rect x="4.5" y="4.5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+ desktop:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
+ tv:'<rect x="2.5" y="5" width="19" height="12" rx="1.5"/><path d="M8 20.5h8"/>',
+ speaker:'<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><circle cx="12" cy="14.5" r="3"/><path d="M12 7h.01"/>',
+ display:'<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M7 20.5l2-4h6l2 4z"/>',
+ printer:'<path d="M7 8.5V3.5h10v5M7 17H4.5v-8.5h15V17H17"/><rect x="7" y="14" width="10" height="6.5"/>',
+ camera:'<rect x="3" y="6" width="12.5" height="10" rx="2"/><path d="M15.5 10l5-2.500v7l-5-2.5"/>',
+ car:'<path d="M3.5 16v-4l2.5-5.500h12l2.5 5.500v4z"/><path d="M4 12h16M6 16v2.500M18 16v2.5"/>',
+ watch:'<rect x="6.5" y="7" width="11" height="10" rx="2.5"/><path d="M9 7l.7-4h4.600l.7 4M9 17l.7 4h4.600l.7-4"/>',
+ game:'<rect x="2.5" y="7.5" width="19" height="10" rx="5"/><path d="M8 10.500v4M6 12.500h4M16 11.500h.01M17.5 13.500h.01"/>',
+ bulb:'<path d="M9 17.500c0-3-3-4-3-8a6 6 0 1 1 12 0c0 4-3 5-3 8zM10 21h4"/>',
+ drop:'<path d="M12 3s6.5 7 6.5 11.500a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z"/>',
+ bolt:'<path d="M13 2.500L5 13.500h6l-1 8 8-11h-6z"/>',
+ fan:'<circle cx="12" cy="12" r="2"/><path d="M12 10c-3-6 5-8 4-3 0 2-2 3-2.5 4M14 12c6-3 8 5 3 4-2 0-3-2-4-2.500M12 14c3 6-5 8-4 3 0-2 2-3 2.5-4M10 12c-6 3-8-5-3-4 2 0 3 2 4 2.5"/>',
+ server:'<rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M7.5 7h.01M7.5 17h.01"/>',
+ wifi:'<path d="M3 9.500a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.300a4.2 4.2 0 0 1 6 0M12 19.500h.01"/>',
+ wire:'<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M8 17v-5h8v5M12 17v4"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.500V7.500a4 4 0 0 1 8 0v3"/>',
+ gateway:'<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 12h.01M10 12h.01M14 12h4"/>',
+ accessPoint:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+ switching:'<rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6 11v2.500M9 11v2.500M12 11v2.500M15 11v2.500M18 11v2.5"/>'}
+// The icon is a guess from the device's name, since UniFi doesn't share the device type.
+const guesses=[['display',/echo show|nest hub|portal/],['speaker',/echo|alexa|homepod|sonos|speaker|google home|soundbar/],['watch',/watch/],['tablet',/ipad|tablet|kindle|galaxy tab/],['phone',/iphone|phone|pixel|galaxy|android|oneplus/],['laptop',/macbook|laptop|notebook|thinkpad|chromebook|surface/],['car',/tesla|\bcar\b|model [3sxy]\b|wall connector/],['tv',/\btv\b|roku|fire ?stick|firetv|chromecast|bravia|samsung|vizio|shield/],['desktop',/imac|desktop|\bpc\b|mac ?mini|mac ?studio|windows/],['printer',/print|epson|canon|brother|officejet|laserjet|envy/],['camera',/cam\b|camera|doorbell|\bring\b|wyze|\barlo\b|\bblink\b/],['game',/xbox|playstation|\bps[45]\b|nintendo|switch oled|steam/],['fan',/bond|fan\b/],['drop',/rheem|econet|water|rachio|sprinkler/],['bolt',/sense|plug|outlet|energy|solar|powerwall/],['bulb',/light|lamp|bulb|\bhue\b|lifx|dimmer|tuya|smart ?life/],['server',/nas\b|synology|server|raspberry|hub\b|bridge/]]
+function icon(kind,cls){const n=make('span',undefined,cls);n.setAttribute('aria-hidden','true');n.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+shapes[kind]+'</svg>';return n}
+const links={WIRELESS:['Wi-Fi','wifi'],WIRED:['Wired','wire'],VPN:['VPN','lock'],TELEPORT:['Teleport','lock']}
+function lasting(since){
+ const m=Math.floor((Date.now()-Date.parse(since))/60000);if(!(m>=0))return ''
+ const say=(n,w)=>n+' '+w+(n===1?'':'s')
+ return m<1?'Just now':m<60?m+' min':m<1440?Math.floor(m/60)+' hr':say(Math.floor(m/1440),'day')
+}
+const cell=(text,cls)=>{const n=make('span',text||'—',cls);n.title=text||'';return n}
+let shown='ALL'
+function deviceRow(x){
+ const name=x.name.toLowerCase(), link=links[x.type]||['Connected','wire'], time=lasting(x.since)
+ const row=make('div',undefined,'row'), who=make('span',undefined,'who'), title=make('b',x.name), how=make('span',undefined,'link')
+ title.title=x.name;if(x.guest)title.append(make('span','Guest','guest'))
+ who.append(title,make('small',link[0]+(x.via?' · '+x.via:'')))
+ how.append(icon(link[1],'li').firstChild,link[0])
+ row.append(icon((guesses.find(g=>g[1].test(name))||[link[1]])[0],'ico'),who,how,cell(x.via,'via'),cell(time))
+ return row
+}
+function devices(){
+ const list=data.devices.list||[], tests={ALL:()=>true,WIRELESS:x=>x.type==='WIRELESS',WIRED:x=>x.type==='WIRED',GUEST:x=>x.guest,VPN:x=>x.type==='VPN'||x.type==='TELEPORT'}
+ const labels={ALL:'All',WIRELESS:'Wi-Fi',WIRED:'Wired',GUEST:'Guests',VPN:'VPN'}
+ if(shown!=='ALL'&&!list.some(tests[shown]))shown='ALL'
+ const held=document.activeElement&&document.activeElement.dataset.kind
+ el('kinds').replaceChildren(...Object.keys(tests).filter(k=>k==='ALL'||list.some(tests[k])).map(k=>{const b=make('button',labels[k]+' '+list.filter(tests[k]).length);b.dataset.kind=k;b.setAttribute('aria-pressed',k===shown);b.onclick=()=>{shown=k;devices()};return b}))
+ if(held){const b=[...el('kinds').children].find(x=>x.dataset.kind===held);if(b)b.focus()}
+ const find=el('search').value.trim().toLowerCase(), order=el('order').value, byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})
+ const rows=list.filter(tests[shown]).filter(x=>(x.name+' '+x.via).toLowerCase().includes(find))
+ rows.sort(order==='new'?(a,b)=>(Date.parse(b.since)||0)-(Date.parse(a.since)||0)||byName(a,b):order==='via'?(a,b)=>(a.via||'~').localeCompare(b.via||'~')||byName(a,b):byName)
+ const head=make('div',undefined,'row head');head.append(...['','Name','Connection','Connected to','Connected for'].map(t=>make('span',t)))
+ el('devices').replaceChildren(...(rows.length?[head,...rows.map(deviceRow)]:[make('p','No matching devices.','note')]))
+}
+el('search').oninput=el('order').onchange=()=>{if(data&&data.devices&&data.devices.state==='ok')devices()}
+
+const kinds={gateway:'Gateway',accessPoint:'Access point',switching:'Switch'}, busy={UPDATING:'Updating',GETTING_READY:'Getting ready',ADOPTING:'Setting up',PENDING_ADOPTION:'Not set up yet'}
+const stateOf=g=>g.state==='ONLINE'?['Online','']:busy[g.state]?[busy[g.state],'busy']:[g.state==='OFFLINE'?'Offline':'Needs attention','off']
+// Simple drawings of each type, not UniFi's own pictures.
+function picture(g){
+ const led='led'+(g.state==='ONLINE'?'':' off'), n=make('span',undefined,'pic');n.setAttribute('aria-hidden','true')
+ const count=Math.max(4,Math.min(12,(g.ports||[]).length||8)), gap=76/count
+ const art={gateway:'<rect class="shell" x="16" y="24" width="68" height="34" rx="9"/><path class="shade" d="M17 46h66v4a8 8 0 0 1-8 8H25a8 8 0 0 1-8-8z"/><rect class="'+led+'" x="44" y="34" width="12" height="3" rx="1.500"/>',
+ accessPoint:'<ellipse class="shade" cx="50" cy="44" rx="35" ry="33"/><circle class="shell" cx="50" cy="40" r="33"/><circle class="'+led+'" cx="50" cy="40" r="11"/><circle class="shell" cx="50" cy="40" r="8"/>',
+ switching:'<rect class="shell" x="6" y="24" width="88" height="32" rx="5"/><rect class="'+led+'" x="11" y="29" width="5" height="3" rx="1.500"/>'+Array.from({length:count},(_,i)=>'<rect class="hole" x="'+(12+i*gap).toFixed(1)+'" y="38" width="'+(gap*.72).toFixed(1)+'" height="10" rx="1.500"/>').join('')}
+ n.innerHTML='<svg viewBox="0 0 100 80">'+(art[g.kind]||'<rect class="shell" x="22" y="14" width="56" height="52" rx="8"/><rect class="'+led+'" x="44" y="54" width="12" height="3" rx="1.500"/>')+'</svg>';return n
+}
+const plural=(n,w)=>n+' '+w+(n===1?'':'s')
+function gear(list){
+ el('gearbox').hidden=!list.length
+ el('gear').replaceChildren(...list.map(g=>{
+ const row=make('button',undefined,'row'), who=make('span',undefined,'who'), state=make('span'), [word,cls]=stateOf(g), n=joined(g).length
+ who.append(make('b',g.name),make('small',[kinds[g.kind]||g.model,n?plural(n,'device'):'',g.update?'Update available':''].filter(Boolean).join(' · ')))
+ state.append(make('i',undefined,'dot '+cls),word);if(g.update)state.append(make('small','Update available','new'))
+ row.append(picture(g),who,cell([g.model||kinds[g.kind],n?plural(n,'device'):''].filter(Boolean).join(' · '),'model'),state,make('span','›','arrow'))
+ row.setAttribute('aria-label',g.name+', '+word+(g.update?', update available':'')+'. Open details');row.dataset.name=g.name;row.onclick=()=>go(g.name)
+ return row}))
+}
+const joined=g=>((data.devices||{}).list||[]).filter(x=>x.via===g.name)
+function facts(rows){const f=make('div',undefined,'facts');for(const [t,v,cls] of rows)if(v){const d=make('div');d.append(make('small',t),make('b',v,cls));f.append(d)}return f}
+function box(title,...parts){const c=make('div',undefined,'card'),t=make('div',undefined,'top');t.append(make('h2',title));c.append(t,...parts);return c}
+function running(s){if(!num(s))return '';const m=Math.floor(s/60);return m<60?plural(m,'minute'):m<1440?plural(Math.floor(m/60),'hour'):plural(Math.floor(m/1440),'day')}
+const rate=m=>m>=1000?+(m/1000).toFixed(1)+' Gbps':m+' Mbps'
+function detail(g){
+ const [word,cls]=stateOf(g), top=make('div',undefined,'card'), show=make('div',undefined,'show'), words=make('div'), pct=v=>num(v)?Math.round(v)+'%':''
+ words.append(make('b',kinds[g.kind]||'UniFi device'),make('small',g.model||''),make('br'),make('span',word,'pill '+cls));show.append(picture(g),words);top.append(show)
+ const list=facts([['Running for',running(g.uptime)],['Processor use',pct(g.cpu)],['Memory use',pct(g.memory)],['Download now',num(g.down)?mbps(g.down/1e6):''],['Upload now',num(g.up)?mbps(g.up/1e6):''],['Connected through',g.via],['Software',g.firmware],['Update',g.update===true?'Available':g.update===false?'Up to date':'',g.update?'up':'']])
+ if(list.childElementCount)top.append(list)
+ const out=[top]
+ if(g.radios&&g.radios.length)out.push(box('Wi-Fi',...g.radios.map(r=>{
+ const part=facts([[r.band+' GHz',r.channel?'Channel '+r.channel:'On'],['Channel width',r.width?r.width+' MHz':''],['Type',r.type],['Resent',num(r.retries)?+r.retries.toFixed(1)+'%':'']]);return part}),make('p','Resent is how often Wi-Fi had to send something twice. Lower is better.','note')))
+ if(g.ports&&g.ports.length){
+ const p=make('div',undefined,'ports'), on=g.ports.filter(x=>x.on).length
+ p.append(...g.ports.map(x=>{const n=make('div',undefined,'port'+(x.on?x.speed&&x.speed<1000?' slow':' on':''));n.append(make('b',String(x.n)),x.on?x.speed?rate(x.speed):'In use':'Empty');if(x.power)n.append(make('div','⚡ Power'));return n}))
+ out.push(box('Ports',p,make('p',on+' of '+g.ports.length+' in use.'+(g.ports.some(x=>x.on&&x.speed&&x.speed<1000)?' Amber ports are linked below 1 Gbps, which is normal for many small devices.':'')+(g.ports.some(x=>x.power)?' ⚡ means the port is powering what’s plugged in.':''),'note')))
+ }
+ if(!list.childElementCount&&data.gear&&data.gear.state==='loading')out.push(make('p','Loading details…','note'))
+ return out
+}
+function draw(){
+ if(!data)return
+ const dev=data.devices||{state:'off'}, full=data.gear&&data.gear.state==='ok'?data.gear.list:null, list=full||dev.gear||[], one=open&&list.filter(g=>g.name===open)
+ const inside=!!(one&&one.length), all=dev.list||[], held=document.activeElement&&document.activeElement.dataset.name
+ el('title').textContent=inside?open:'UniFi';el('back').textContent=inside?'‹ UniFi':'‹ Home';if(!inside&&list.length)open=''
+ document.title=(inside?open:'UniFi')+' · MHome'
+ el('tiles').hidden=inside||!list.length&&dev.state!=='ok';el('one').hidden=!inside
+ const good=list.filter(g=>g.state==='ONLINE').length, wifi=all.filter(x=>x.type==='WIRELESS').length, wired=all.filter(x=>x.type==='WIRED').length, updates=list.filter(g=>g.update).length
+ const tile=(k,v,bad)=>{const t=make('div',undefined,'tile'+(bad?' bad':''));t.append(make('small',k),make('b',v));return t}
+ const broken=list.some(g=>stateOf(g)[1]==='off')
+ el('tiles').replaceChildren(tile('Equipment',list.length?good===list.length?good>1?'All '+good+' online':'Online':good+' of '+list.length+' online':'—',broken),tile('Connected devices',dev.state==='ok'?String(dev.total):'—'),tile('Wi-Fi · Wired',dev.state==='ok'?wifi+' · '+wired:'—'),tile('Software updates',list.some(g=>'update' in g)?updates?updates+' available':'Up to date':'—'))
+ if(inside){el('gearbox').hidden=true;el('one').replaceChildren(...one.flatMap(detail))}else{gear(list);if(held){const b=[...el('gear').children].find(x=>x.dataset.name===held);if(b)b.focus()}}
+ el('tools').hidden=dev.state!=='ok'||inside
+ if(dev.state==='ok'){
+ const here=inside?all.filter(x=>x.via===open):all
+ el('devcount').textContent=inside?String(here.length):dev.total+' connected'
+ if(inside)el('devices').replaceChildren(...(here.length?here.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).map(deviceRow):[make('p','Nothing is connected to this right now.','note')]))
+ else devices()
+ }else{
+ el('devcount').textContent='';el('devices').replaceChildren(make('p',{off:'UniFi isn’t connected yet. The owner can add it in Settings, under Connections.',loading:'Loading devices…',key:'Replace the UniFi key in Settings, under Connections.'}[dev.state]||'UniFi can’t be reached right now. This needs your home internet to be up.','note'))
+ }
+ el('foot').textContent=list.length?'View only. MHome can’t change your network. It checks about once a minute while this page is open.':''
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){el('gearbox').hidden=true;warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/unifi',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){
+ data=next;fails=0;const old=data.devices&&data.devices.old;warn(old?'UniFi isn’t answering right now. Showing the last reading, from '+new Date(old*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'');draw()
+ timer=setTimeout(load,['devices','gear'].some(k=>data[k]&&data[k].state==='loading')?4000:60000);return
+ }
+ if(status===401){data=null;for(const n of ['tiles','gear','one','devices'])el(n).replaceChildren();el('tools').hidden=el('gearbox').hidden=true;el('devcount').textContent=el('foot').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+load()
+</script>
+</body></html>
