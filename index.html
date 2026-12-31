@@ -267,6 +267,7 @@ function drawRoof(){if(window.house)house.light(el('homeart'),lampList.find(l=>l
 const hueOf=lamp=>window.house?house.hue(lamp):''
 drawLights()
 let channel=null, revision=0
+let soon=null
 function listen(){
  if(channel||!key||document.hidden||!window.ReadableStream||!window.AbortController)return
  const token=key, ctrl=new AbortController()
@@ -286,7 +287,7 @@ function listen(){
  if(part.done||key!==token||ctrl.signal.aborted)break
  pending+=decoder.decode(part.value,{stream:true})
  const packets=pending.split('\n\n');pending=packets.pop()
- for(const packet of packets)if(packet.startsWith('event: leaks\ndata: '))drawLeaks(JSON.parse(packet.slice(19)));else if(packet.startsWith('data: ')){
+ for(const packet of packets)if(packet.startsWith('event: news')){clearTimeout(soon);soon=setTimeout(sense,300)}else if(packet.startsWith('event: leaks\ndata: '))drawLeaks(JSON.parse(packet.slice(19)));else if(packet.startsWith('data: ')){
  const lights=JSON.parse(packet.slice(6));revision++;drawLights(lights)
  }
  }
@@ -664,7 +665,7 @@ async function sense(){
  clearOutage();lastGood=Date.now();noSmart=data.smart===false;control=data.control===true
  planEnds=/^\d{4}-\d\d-\d\d$/.test(data.plan)?data.plan:'';drawRenew()
  if(rev===revision||!lights.length)drawLights(lights)
- if(lights.length)listen();else stopEvents()
+ listen()
  drawRheem(data.rheem)
  drawClimate(data.climate);drawTesla(data.tesla)
  showOutside()
@@ -680,7 +681,7 @@ async function sense(){
  if(Number.isFinite(data.watts))drawSense(data.watts.toLocaleString()+' W','Live usage')
  else if(kept)drawSense(kept.watts.toLocaleString()+' W','Last read '+readAt(kept.at))
  else drawSense('—',data.sense==='connect'?'Log in again in Settings':data.sense==='off'?'Not connected':'Sense unavailable')
- nextCheck=setTimeout(sense,61000);return
+ nextCheck=setTimeout(sense,30000);return
  }
  if(reply&&reply.status===401){
  clearOutage();lastGood=0;stopEvents();control=false;drawLights();drawRheem();drawClimate();drawTesla();noOutside();drawInternet();drawUnifi();drawTemps();drawLg();drawLeaks();drawFans();drawSense('—','Pair again');guest(true,who?'Your login has ended. Log in again to continue.':'This display is no longer paired. Log in, or pair it again.')

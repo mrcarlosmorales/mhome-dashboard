@@ -54,7 +54,7 @@ let data=null, timer, run=0, fails=0, picks=null, message='', saving=false
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const inApp=/MHomeApp/.test(navigator.userAgent)
 // Keep this the same as VERSION in app.py.
-const version='1.20.1'
+const version='1.21.0'
 // To add a section, add its page above and its name here.
 const sections={connections:'Connections',arrange:'Arrange Home',about:'About'}
 function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
@@ -129,16 +129,16 @@ const words={loading:'Checking…',off:'Not set up',login:'Check login',key:'Che
 const good=['ok','online','down']
 // What each one is, how often it updates, what MHome can do with it, and where its login is kept.
 const kinds={
- sense:{sees:'Your electricity use, bill estimate and the devices Sense recognizes',safe:'Your password is used once, then forgotten. Sense’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'⚡',name:'Sense',about:'Electricity use',every:'About every minute',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
- rheem:{sees:'Your water heater’s settings, status and usage',safe:'Your password is used once, then forgotten. Rheem’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 5 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
+ sense:{sees:'Your electricity use, bill estimate and the devices Sense recognizes',safe:'Your password is used once, then forgotten. Sense’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'⚡',name:'Sense',about:'Electricity use',every:'About every 30 seconds',can:'View only',keys:'SENSE_EMAIL and SENSE_PASSWORD',note:s=>s.watts.toLocaleString()+' W now'},
+ rheem:{sees:'Your water heater’s settings, status and usage',safe:'Your password is used once, then forgotten. Rheem’s connection isn’t limited to viewing, so MHome limits itself: it only asks for readings.',icon:'💧',name:'Rheem EcoNet',about:'Water heater',every:'About every 2 minutes',can:'View only',keys:'RHEEM_EMAIL and RHEEM_PASSWORD'},
  ecobee:{sees:'Temperatures, settings, room sensors and thermostat alerts',safe:'Your password is used once, then forgotten. MHome asks ecobee for permission to view only.',icon:'🏠',name:'ecobee',about:'Thermostat',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' thermostat':' thermostats')},
  govee:{sees:'Your lights’ names, colors and effects, and leak detector alerts',safe:'Uses a key from Govee, never your password. You can replace the key in the Govee app at any time.',icon:'🌈',name:'Govee',about:'Lights',every:'About every minute',can:'View, turn on or off, and change colors and effects',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
- lg:{sees:'What your appliances are doing, their timers and Remote Start setting, and refrigerator settings, doors and filters',safe:'Uses a token you make on LG’s site, never your password. You choose what it allows, and can delete it there.',icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:'About every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
+ lg:{sees:'What your appliances are doing, their timers and Remote Start setting, and refrigerator settings, doors and filters',safe:'Uses a token you make on LG’s site, never your password. You choose what it allows, and can delete it there.',icon:'🧺',name:'LG ThinQ',about:'Washer, dryer and refrigerator',every:s=>s.alerts==='on'?'Within seconds of a change':'About every minute during a load, otherwise every 3 minutes',can:'View only',note:s=>s.total+(s.total===1?' appliance':' appliances')},
  tesla:{sees:'Battery, charging, range, temperatures, locks, tire pressure and odometer, plus your home charger’s power. Never the car’s location.',safe:'You approve MHome on Tesla’s own page, so it never sees your password. Tesla’s permission is view-only. You can end it in your Tesla account at any time.',icon:'🚗',name:'Tesla',about:'Car and home charger',every:'About every 15 minutes, without waking the car',can:'View only',note:s=>[Number.isFinite(s.level)?s.level+'%':'Car asleep',s.charger?'charger found':'',s.paused?'paused until next month':''].filter(Boolean).join(' · ')},
  lights:{sees:'The names of your lights and switches, and whether they’re on',safe:'Uses a developer key for your Smart Life account, never your password.',icon:'💡',name:'Smart Life',about:'Lights and switches',every:'Within seconds of a change',can:'View, and turn on or off',keys:'TUYA_LIGHTS',note:s=>s.total+(s.total===1?' light':' lights')+(s.known<s.total?' · '+(s.total-s.known)+' offline':'')},
  fans:{sees:'Each fan’s name, room, speed and light',safe:'Your Bond access code stays in the app on your iPhone or iPad. It’s never sent to MHome’s service.',icon:'🌀',name:'Bond',about:'Ceiling fans',every:'While the MHome app is open on your home Wi-Fi',can:'Buttons in the iPhone and iPad app, view only elsewhere',note:s=>s.total+(s.total===1?' fan':' fans')+' · Last read '+when(s.seen)},
  mocreo:{sees:'Temperature, humidity and battery of each sensor',safe:'Uses a key from Mocreo, never your password.',icon:'🌡',name:'Mocreo',about:'Temperature sensors',every:'About every 2 minutes',can:'View only',keys:'MOCREO_API_KEY and MOCREO_ASSET_ID',note:s=>s.total+(s.total===1?' sensor':' sensors')+(s.offline?' · '+s.offline+' offline':'')},
- unifi:{sees:'Whether your internet is up, its speed, your UniFi equipment, and the names of connected devices',safe:'Uses a key from UniFi, never your password. MHome never sees which websites anyone visits.',icon:'🌐',name:'UniFi',about:'Home internet',every:'About every minute',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
+ unifi:{sees:'Whether your internet is up, its speed, your UniFi equipment, and the names of connected devices',safe:'Uses a key from UniFi, never your password. MHome never sees which websites anyone visits.',icon:'🌐',name:'UniFi',about:'Home internet',every:'About every 30 seconds',can:'View only',keys:'UNIFI_API_KEY',note:s=>[s.state==='down'?'Home internet is down':'',s.isp].filter(Boolean).join(' · ')}
 }
 const isGood=(id,s)=>good.includes(s.state)&&!(id==='fans'&&Date.now()/1000-s.seen>86400)
 const label=(id,s)=>!good.includes(s.state)?words[s.state]||'Not responding':isGood(id,s)?s.old?'Trying again':'Connected':'No recent reading'
@@ -269,7 +269,7 @@ function loginSetup(box,id,k,s){
  else if(id==='mocreo')steps.append(make('li','Open app.mocreo.com and go to Integrations, then API Keys.'),make('li','Create a Read-only key and copy it. Mocreo shows it only once.'),make('li','Paste it below with your Home ID, the long code in the address when your home is open.'))
  else if(id==='lights')steps.append(make('li','Open platform.tuya.com, then Cloud, and open your project.'),make('li','On Overview, copy the Access ID and Access Secret into the boxes below.'))
  else{const first=make('li');first.append('Open ',link,' and log in with the account you use in the ThinQ app.')
- steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, and view all device statuses.'),make('li','Create the token, copy it, and paste it below.'))}
+ steps.append(first,make('li','Add a new token named MHome.'),make('li','Tick only these: view all devices, view all device statuses, device event subscriptions, and device push notifications. Leave device control off.'),make('li','Create the token, copy it, and paste it below.'))}
  box.append(steps)
  const extra=second[id]&&field('loginExtra',second[id][1],{type:'text',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:64,required:true})
  const pat=field('loginEmail',keyed[id],{type:'password',autocomplete:'off',autocapitalize:'none',spellcheck:false,maxLength:1000})
@@ -338,7 +338,7 @@ function draw(){
  const d=make('details'), sum=make('summary',undefined,'row'), t=make('span',undefined,'t'), icon=make('span',k.icon,'i'), box=make('div',undefined,'more'), dl=make('dl');d.dataset.id=id;d.open=open.has(id);icon.setAttribute('aria-hidden','true')
  t.append(make('b',k.name),make('small',k.about+(good.includes(s.state)&&k.note&&k.note(s)?' · '+k.note(s):'')))
  sum.append(icon,t,make('span',isGood(id,s)&&renewSoon(s)?'Renew soon':label(id,s),'state'+(s.state==='off'||s.state==='loading'?' off':isGood(id,s)&&!renewSoon(s)?'':' bad')))
- const facts=[...(s.old?[['Last read',when(s.old)+'. '+k.name+' isn’t answering right now, so MHome is trying again.']]:[]),['Updates',k.every],['MHome sees',k.sees],['MHome can',k.can]]
+ const facts=[...(s.old?[['Last read',when(s.old)+'. '+k.name+' isn’t answering right now, so MHome is trying again.']]:[]),['Updates',typeof k.every==='function'?k.every(s):k.every],['MHome sees',k.sees],['MHome can',k.can]]
  if(data.owner)facts.push(keyed[id]?['Key',s.render?s.since?'Kept encrypted, with an old copy in Render':'Still only in Render':s.state==='off'?'None saved':'Kept encrypted']:logins.includes(id)?['Password',s.render?'Backup copy in Render':'Not saved']:['Login',k.keys?'Kept in Render':'Kept only in the app, on the device you set up'])
  if(data.owner&&s.since)facts.push([k.keys&&keyed[id]?'Saved':'Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
@@ -348,6 +348,7 @@ function draw(){
  if(id==='lights'&&data.owner&&s.state!=='off'){if(s.ends)planBox(box,s);lightPicker(box)}
  if(id==='fans')fansSetup(box)
  if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)
+ if(id==='lg'&&s.alerts==='permission'&&s.state!=='off')box.append(make('p','To get changes within seconds, replace the token with one that also allows device event subscriptions and push notifications.'))
  if(id==='govee'&&s.leaks&&s.state!=='off')box.append(make('p','Leak detectors: '+(s.leaks.live?'listening for alerts':'not listening right now')+'. '+(s.leaks.total?s.leaks.total+' found.':'None found yet. Some appear only after their first alert.')))
  if(logins.includes(id)&&data.owner)loginSetup(box,id,k,s)
  d.append(sum,box);rows.push(d)

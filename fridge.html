@@ -22,6 +22,7 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">Refrigerator</h1><a class="out" data-app="lg" hidden></a></header><script src="./apps.js"></script>
+<script src="./live.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <p class="note" id="when"></p>
@@ -68,7 +69,7 @@ function draw(){
  out.splice(1,0,card('Temperatures now',f,make('p','From your Mocreo sensors. LG shares only the temperatures you set.'+old.map(s=>' '+s.name+' was last read at '+clock(s.seen*1000)+'.').join(''),'note')))
  }
  el('tiles').replaceChildren(...out)
- el('when').textContent=!last?'':list.length?'Read at '+clock(last.seen*1000)+'. MHome checks about every 3 minutes, so a door opened briefly may not show.':words[last.state]||(last.state==='ok'?words.missing:'LG ThinQ isn’t responding. MHome will keep trying.')
+ el('when').textContent=!last?'':list.length?'Read at '+clock(last.seen*1000)+'. MHome checks at least every 3 minutes, so a door opened briefly may not show.':words[last.state]||(last.state==='ok'?words.missing:'LG ThinQ isn’t responding. MHome will keep trying.')
 }
 async function load(){
  clearTimeout(timer);theme()
@@ -80,12 +81,13 @@ async function load(){
  status=res.status;if(res.ok)next=await res.json()
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
- if(next){fails=0;last=next.lg;inside=next.inside||[];warn(last.seen&&Date.now()/1000-last.seen>1200?'LG ThinQ isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.lg.state==='loading'?4000:60000);return}
+ if(next){fails=0;last=next.lg;inside=next.inside||[];warn(last.seen&&Date.now()/1000-last.seen>1200?'LG ThinQ isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.lg.state==='loading'?4000:30000);return}
  if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(last)draw()
  if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)
 }
 load()
+if(window.follow)follow(token,load)
 </script>
 </body></html>

@@ -27,6 +27,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">Temperatures</h1><a class="out" data-app="mocreo" hidden></a></header><script src="./apps.js"></script>
+<script src="./live.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <div id="ranges" role="group" aria-label="Period"></div>
@@ -155,7 +156,7 @@ async function load(){
  if(next){
  data=next;fails=0;el('charts').classList.remove('dim')
  warn(data.live.old?'Mocreo isn’t answering right now. Showing the last reading.':data.live.state==='ok'&&!chosen()?'This sensor isn’t available. Go back Home and choose it again.':problems[data.live.state]||'');draw()
- timer=setTimeout(load,data.live.state==='loading'||past().state==='loading'?4000:60000);return
+ timer=setTimeout(load,data.live.state==='loading'||past().state==='loading'?4000:30000);return
  }
  if(status===401){data=null;el('ranges').hidden=el('charts').hidden=el('tablebox').hidden=true;for(const n of ['tiles','warm','damp','rows'])el(n).replaceChildren();warn('Your access has ended. Go back Home to log in again.');return}
  el('charts').classList.toggle('dim',!!data)
@@ -164,5 +165,6 @@ async function load(){
 }
 let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(draw,150)})
 load()
+if(window.follow)follow(token,load)
 </script>
 </body></html>

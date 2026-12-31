@@ -22,6 +22,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1>Internet</h1><a class="out" data-app="unifi" hidden></a></header><script src="./apps.js"></script>
+<script src="./live.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <p class="note" id="about" style="margin:0 0 14px">These speeds are what your home is using, not the fastest your connection can go.</p>
@@ -137,7 +138,7 @@ async function load(){
  if(next){
  data=next;fails=0;el('charts').classList.remove('dim');warn(data.live&&data.live.old?'UniFi isn’t answering right now. Showing the last reading, from '+new Date(data.live.old*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'');draw()
  const loading=['live','history'].some(k=>data[k]&&data[k].state==='loading')
- timer=setTimeout(load,loading?4000:60000);return
+ timer=setTimeout(load,loading?4000:30000);return
  }
  if(status===401){data=null;for(const n of ['tiles','traffic','delay','rows'])el(n).replaceChildren();el('peaks').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  el('charts').classList.toggle('dim',!!data)
@@ -146,5 +147,6 @@ async function load(){
 }
 let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(draw,150)})
 load()
+if(window.follow)follow(token,load)
 </script>
 </body></html>

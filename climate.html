@@ -18,6 +18,7 @@ a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1>ecobee</h1><a class="out" data-app="ecobee" hidden></a></header><script src="./apps.js"></script>
+<script src="./live.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <p class="note" id="when"></p>
@@ -61,12 +62,13 @@ async function load(){
  status=res.status;if(res.ok)next=await res.json()
  }catch(e){}finally{clearTimeout(limit)}
  if(id!==run)return
- if(next){fails=0;last=next.climate;warn(last.old?'ecobee isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.climate.state==='loading'?4000:60000);return}
+ if(next){fails=0;last=next.climate;warn(last.old?'ecobee isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.climate.state==='loading'?4000:30000);return}
  if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(last)draw()
  if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)
 }
 load()
+if(window.follow)follow(token,load)
 </script>
 </body></html>

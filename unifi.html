@@ -33,6 +33,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 </style>
 <body>
 <header><a id="back" href="./">‹ Home</a><h1 id="title">UniFi</h1><a class="out" data-app="unifi" hidden></a></header><script src="./apps.js"></script>
+<script src="./live.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <div class="card" id="gearbox" hidden><div class="top"><h2>Equipment</h2></div><div id="gear"></div></div>
@@ -181,7 +182,7 @@ function draw(){
  }else{
  el('devcount').textContent='';el('devices').replaceChildren(make('p',{off:'UniFi isn’t connected yet. The owner can add it in Settings, under Connections.',loading:'Loading devices…',key:'Replace the UniFi key in Settings, under Connections.'}[dev.state]||'UniFi can’t be reached right now. This needs your home internet to be up.','note'))
  }
- el('foot').textContent=list.length?'View only. MHome can’t change your network. It checks about once a minute while this page is open.':''
+ el('foot').textContent=list.length?'View only. MHome can’t change your network. It checks at least once a minute while this page is open.':''
 }
 async function load(){
  clearTimeout(timer);theme()
@@ -195,12 +196,13 @@ async function load(){
  if(id!==run)return
  if(next){
  data=next;fails=0;const old=data.devices&&data.devices.old;warn(old?'UniFi isn’t answering right now. Showing the last reading, from '+new Date(old*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'.':'');draw()
- timer=setTimeout(load,['devices','gear'].some(k=>data[k]&&data[k].state==='loading')?4000:60000);return
+ timer=setTimeout(load,['devices','gear'].some(k=>data[k]&&data[k].state==='loading')?4000:30000);return
  }
  if(status===401){data=null;for(const n of ['tiles','gear','one','devices'])el(n).replaceChildren();el('tools').hidden=el('gearbox').hidden=true;el('devcount').textContent=el('foot').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
  if(++fails>1||!data)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(data?' Showing the last readings.':' Retrying…'))
  timer=setTimeout(load,fails>1?20000:4000)
 }
 load()
+if(window.follow)follow(token,load)
 </script>
 </body></html>

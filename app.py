@@ -112,12 +112,14 @@ class SenseLogin(api.Senseable):
 
 def sense_from(saved):
     made = SenseLogin()
+    made.rate_limit = 25
     made.load_auth(saved["access"],saved["user"],saved["device"],saved["refresh"])
     made.set_monitor_id(saved["monitor"])
     return made
 
 def sense_with_password(email, password):
     made = SenseLogin()
+    made.rate_limit = 25
     made.fresh = True
     made.authenticate(email,password)
     return made
@@ -150,7 +152,7 @@ def current():
             try:
                 reading, sense_state = sense_read(), "ok"
                 sense_last.update(watts=reading,at=int(time.time()),misses=0,live=None)
-                next_read = time.monotonic() + 60
+                next_read = time.monotonic() + 28
             except Exception as error:
                 print("Sense check",type(error).__name__,flush=True)
                 client = reading = None
@@ -218,7 +220,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.20.1"
+VERSION = "1.21.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -264,7 +266,7 @@ def connections():
         "sense":service(set_up("sense"),{"state":"ok","old":kept["at"]} if kept else {"state":"ok" if watts is not None else sense_state},watts=kept["watts"] if kept else watts),
         "rheem":service(heater is not None,heater or {}),
         "ecobee":service(set_up("ecobee"),climate,total=len(climate.get("list") or [])),
-        "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or [])),
+        "lg":service(set_up("lg"),appliances,total=len(appliances.get("list") or []),alerts=lg_alerts.state),
         "tesla":tesla_facts(service),
         "govee":service(set_up("govee"),govee_live.get(1) if set_up("govee") else {},total=len(extra),known=sum(x["on"] is not None for x in extra),
             leaks={"live":leak_alerts.live,"total":len(leak_alerts.list())},lights=[x["name"] for x in extra],roof=next((x["name"] for x in extra if x["roof"]),"")),
@@ -893,7 +895,9 @@ def read_rheem():
             if isinstance(error,RheemLimit): rheem_pace=wait=300
             if rheem_good["value"] and time.time()-rheem_good["at"]<KEEP: result=dict(rheem_good["value"],old=rheem_good["at"])
     with rheem_lock:
+        before = rheem_cache
         rheem_token, rheem_cache, rheem_next, rheem_busy = token, result, now+wait, False
+    if plain(before)!=plain(result): tell()
 
 # Read-only UniFi status through UniFi's official cloud API. Only GET requests are made.
 from datetime import date, datetime, timedelta
@@ -903,13 +907,20 @@ UNIFI_RANGES = {"24h":("5m",300),"7d":("1h",3600),"30d":("1h",3600)}
 
 class UnifiKey(Exception): pass
 
+def plain(value):
+    """A reading without its times, which change even when nothing else does."""
+    if isinstance(value,dict): return {k:plain(v) for k,v in value.items() if k not in ("seen","at","old")}
+    return [plain(v) for v in value] if isinstance(value,list) else value
+
 class Background:
     """Refresh a reading on its own thread, and keep serving the last one meanwhile.
 
     When a service doesn't answer, the last good reading stays for a while, marked with its time.
     """
-    def __init__(self, name, read, seconds, keep=KEEP):
+    def __init__(self, name, read, seconds, keep=KEEP, news=None, pace=None):
         self.name, self.read, self.seconds, self.keep = name, read, seconds, keep
+        # news picks the part worth telling open pages about. pace can shorten the wait after a reading.
+        self.news, self.pace = news, pace
         self.lock, self.idle = threading.Lock(), threading.Event()
         self.value, self.due, self.busy = None, 0, False
         self.good, self.at, self.misses, self.turn = None, 0, 0, 0
@@ -931,7 +942,9 @@ class Background:
             missed=not isinstance(error,UnifiKey)
             value={"state":"unavailable" if missed else "key"}
             wait=120 if missed else 900
+        if self.pace and not missed: wait=min(wait,self.pace())
         with self.lock:
+            before=self.value
             if turn==self.turn:
                 if missed:
                     self.misses+=1
@@ -942,7 +955,15 @@ class Background:
                     self.good=value if value.get("state") in ("ok","online","down") else None
                 self.value, self.due = value, time.monotonic()+wait
             self.busy=False
+            now=self.value
         self.idle.set()
+        if self.news and self.news(now or {})!=self.news(before or {}): tell()
+    def now(self):
+        """Read again now, after any reading already under way."""
+        if self.busy: self.idle.wait(15)
+        with self.lock: self.due=0
+        self.start()
+        self.idle.wait(15)
     def drop(self):
         """Forget everything read so far, as after connecting a different account."""
         with self.lock: self.value, self.good, self.due, self.misses, self.turn = None, None, 0, 0, self.turn+1
@@ -1188,7 +1209,7 @@ def read_gear():
     return {"state":"ok","list":found}
 
 # Whether the internet is up matters more by the minute, so an old answer is dropped sooner.
-unifi_live = Background("live",read_live,50,600)
+unifi_live = Background("live",read_live,28,600,news=lambda v:v.get("state"))
 unifi_clients = Background("devices",read_clients,55)
 unifi_gear = Background("equipment",read_gear,55)
 unifi_history = {span:Background(span,(lambda s:lambda:read_history(s))(span),300 if span=="24h" else 900)
@@ -1253,7 +1274,7 @@ def read_mocreo(new=None):
         for gone in set(mocreo_found)-set(found): mocreo_found.pop(gone,None)
     return {"state":"ok","list":sorted(states,key=lambda s:s["name"].lower())[:24]}
 
-mocreo_live = Background("Mocreo",read_mocreo,120)
+mocreo_live = Background("Mocreo",read_mocreo,120,news=plain)
 
 # How far back each view goes, the size of each step for Mocreo and in seconds, and how often to read again.
 MOCREO_RANGES = {"day":(86400,"15m",900,300),"week":(7*86400,"1h",3600,900),
@@ -1334,12 +1355,15 @@ def temps_page(query):
 # ecobee asks apps not to read more often than every 3 minutes.
 import ecobee
 thermostats = ecobee.Ecobee(vault)
-climate_live = Background("ecobee",thermostats.read,180)
+climate_live = Background("ecobee",thermostats.read,180,news=plain)
 
 # LG limits requests but doesn't say where, so read every 3 minutes and only while someone is looking.
 import thinq
 lg = thinq.ThinQ(vault)
-lg_live = Background("LG",lg.read,180)
+# LG's alerts bring changes within seconds. Until one has proved itself lately, look every minute while a machine runs.
+lg_live = Background("LG",lg.read,180,news=plain,pace=lambda:58 if lg.running() and time.monotonic()-lg_alerts.heard>600 else 180)
+import lglive
+lg_alerts = lglive.Live(lg,lambda:lg_live.now())
 
 # Tesla charges by the reading, so it keeps its own clock: every 15 minutes at most, and within the monthly credit.
 import tesla
@@ -1352,7 +1376,7 @@ def tesla_recall():
 tesla_car = tesla.Tesla(vault,tesla_recall,lambda value:db("HSET",tesla_key,"last",vault.box().encrypt(json.dumps(value).encode()).decode()),
     os.getenv("DASHBOARD_DOMAIN","dashboard.themoraleshome.com"),
     "https://"+os.getenv("RENDER_EXTERNAL_HOSTNAME","mhome-dashboard-mrcarlosmorales.onrender.com")+"/tesla")
-tesla_live = Background("Tesla",tesla_car.read,120)
+tesla_live = Background("Tesla",tesla_car.read,120,news=plain)
 
 def tesla_facts(service):
     row=tesla_live.get(1) if set_up("tesla") else {}
@@ -1381,7 +1405,7 @@ roof_key, looks_key = "mhome:roof:v1", "mhome:looks:v1"
 govee_lights = govee.Govee(vault,lambda:announce(),lambda:db("HGET",roof_key,"home"),lambda device:db("HSET",roof_key,"home",device),
                            lambda:json.loads(db("HGET",looks_key,"home") or "{}"),lambda kept:db("HSET",looks_key,"home",json.dumps(kept)))
 # It keeps its own last reading too.
-govee_live = Background("Govee",govee_lights.read,10,0)
+govee_live = Background("Govee",govee_lights.read,10,0,news=lambda v:plain([v,govee_lights.list()]))
 
 # Leak detectors use the same key. They stay on the line with Govee, which sends an alert when one gets wet or dries.
 import leaks
@@ -1464,7 +1488,10 @@ def reread(name):
     else:
         live={"lg":lg_live,"govee":govee_live,"tesla":tesla_live}.get(name,climate_live)
         if live.busy: live.idle.wait(5)
+        # Ask about every appliance, not only the ones that are running.
+        if name=="lg": lg.full=0
         live.drop()
+        if name=="lg": lg_alerts.restart()
 
 def reread_lights():
     global lamp_cache, lamp_next, tuya_token, token_until, status_only
@@ -1708,6 +1735,27 @@ event_reads=deque()
 alert_heard=float("-inf")
 listeners=threading.BoundedSemaphore(12)
 
+news, nudged = 0, 0
+def tell():
+    """Let open pages know something changed. They then ask for it themselves, with their own login."""
+    global news
+    with changed:
+        news+=1
+        changed.notify_all()
+
+def nudge():
+    """While a page is open, keep every reading on its own schedule instead of waiting for the page to ask."""
+    global nudged
+    now=time.monotonic()
+    with changed:
+        if now-nudged<10: return
+        nudged=now
+    for ready,live in ((unifi_ready,unifi_live),(mocreo_ready,mocreo_live),(lambda:set_up("ecobee"),climate_live),
+                       (lambda:set_up("lg"),lg_live),(lambda:set_up("tesla"),tesla_live)):
+        if ready(): live.start()
+    if set_up("lg"): lg_alerts.start()
+    if rheem_cache: rheem_data()
+
 def announce():
     global generation
     with changed:
@@ -1835,7 +1883,7 @@ def stream(start,token,key,ua,origin):
     def events():
         try:
             until=time.monotonic()+170
-            ver=generation
+            ver,heard=generation,news
             yield b': ready\n\n'
             # Catch up on anything that changed while this display was reconnecting.
             if lamp_cache: yield ('data: '+json.dumps(all_lights())+'\n\n').encode()
@@ -1843,7 +1891,13 @@ def stream(start,token,key,ua,origin):
             if wet: yield leak_event(wet)
             while time.monotonic()<until:
                 with changed:
-                    changed.wait_for(lambda: generation!=ver,timeout=15)
+                    changed.wait_for(lambda: generation!=ver or news!=heard,timeout=15)
+                nudge()
+                if news!=heard:
+                    # Says only that something changed, never what.
+                    heard=news
+                    yield b'event: news\ndata: 1\n\n'
+                    if ver==generation: continue
                 if ver==generation:
                     yield b': ping\n\n'
                     continue

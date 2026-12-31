@@ -1,7 +1,7 @@
 """Read-only LG ThinQ washers, dryers and refrigerators, through LG's official ThinQ Connect service.
 
 The owner makes an access token on LG's website and pastes it into Settings. Nothing here can control an
-appliance: every request is a GET.
+appliance: every reading is a GET, and the only other requests sign up for LG's change alerts (lglive.py).
 """
 import base64, os, re, threading, time, uuid
 import requests
@@ -103,11 +103,21 @@ class ThinQ:
 
     def clear(self):
         self.devices, self.listed, self.last, self.pause, self.told, self.opened = None, 0, None, 0, set(), {}
+        self.parts, self.full, self.marked = {}, 0, set()
+
+    def headers(self, saved):
+        return {"Authorization":"Bearer "+saved["token"],"x-country":os.getenv("HOME_COUNTRY","US"),"x-client-id":saved["client"],
+                "x-message-id":base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode(),"x-api-key":APP,"x-service-phase":"OP"}
 
     def get(self, saved, path):
-        answer = requests.get(API+path,timeout=12,allow_redirects=False,headers={
-            "Authorization":"Bearer "+saved["token"],"x-country":os.getenv("HOME_COUNTRY","US"),"x-client-id":saved["client"],
-            "x-message-id":base64.urlsafe_b64encode(uuid.uuid4().bytes)[:-2].decode(),"x-api-key":APP,"x-service-phase":"OP"})
+        return self.answer(requests.get(API+path,timeout=12,allow_redirects=False,headers=self.headers(saved)))
+
+    def sign_up(self, saved, path, body=None):
+        """Sign up for LG's alerts. Refuses any other address, so this can never start or stop a machine."""
+        if not re.fullmatch(r"client|client/certificate|(event|push)/[A-Za-z0-9_-]{1,100}/subscribe",path): raise ValueError("Not allowed")
+        return self.answer(requests.post(API+path,json=body,timeout=12,allow_redirects=False,headers=self.headers(saved)))
+
+    def answer(self, answer):
         try: data = answer.json()
         except ValueError: data = {}
         if answer.status_code==200: return data.get("response")
@@ -146,6 +156,14 @@ class ThinQ:
             self.vault.forget("lg")
             self.clear()
 
+    def mark(self, idents):
+        """Read these appliances next, without asking about the others."""
+        with self.lock: self.marked.update(idents)
+
+    def running(self):
+        """The appliances in the middle of a load."""
+        return {i for i,rows in list(self.parts.items()) if any(r.get("phase")=="run" for r in rows)}
+
     def read(self):
         with self.lock:
             saved = self.vault.token("lg")
@@ -155,8 +173,13 @@ class ThinQ:
             try:
                 # The list of appliances rarely changes, so it is asked for once an hour.
                 if self.devices is None or now>=self.listed: self.devices, self.listed = self.list(saved), now+3600
-                found = []
+                # Between full readings, ask only about what changed or is running.
+                some = (self.marked|self.running())&set(self.parts) if now<self.full else set()
+                self.marked = set()
+                if not some: self.parts, self.full = {}, now+170
                 for ident,kind,name in self.devices:
+                    if some and ident not in some: continue
+                    found = self.parts[ident] = []
                     try:
                         state = self.get(saved,"devices/"+ident+"/state")
                         for one in appliance(kind,name,state):
@@ -169,6 +192,7 @@ class ThinQ:
                         if problem.code in ENDED or problem.code==LIMIT: raise
                         print("LG appliance",problem.code,flush=True)
                         found.append({"kind":"washer" if kind=="tower" else kind,"name":name,"offline":problem.code in OFFLINE,"failed":True})
+                found = [one for ident,_,_ in self.devices for one in self.parts.get(ident,[])]
             except Problem as problem:
                 print("LG",problem.code,flush=True)
                 if problem.code in ENDED: return {"state":"connect"}
