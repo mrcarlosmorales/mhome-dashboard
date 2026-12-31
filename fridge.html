@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png"><link rel="icon" href="./icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MHome"><meta name="theme-color" content="#edf2f4">
+<title>Refrigerator · MHome</title>
+<style>
+:root{--page:#edf2f4;--card:#fff;--ink:#162f40;--soft:#546978;--grid:#dfe6e9;--accent:#12685d;--down:#257de0;--up:#f47230;--tint:#e5effb;--hover:#f4f8fa}
+.night{--page:#0b1825;--card:#1b2a38;--ink:#f1f6f9;--soft:#bcd0dd;--grid:#33475a;--accent:#7fd1c4;--down:#338ced;--up:#e76624;--tint:#22384f;--hover:#223445}
+*{box-sizing:border-box}html{background:var(--page)}
+body{margin:0 auto;max-width:1280px;padding:18px 22px 40px;color:var(--ink);font:16px/1.4 -apple-system,Arial,sans-serif}
+header{display:flex;align-items:center;gap:18px;flex-wrap:wrap}h1{font-size:26px;margin:0;flex:1}h2{font-size:18px;margin:0}
+a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-decoration:none}
+#alert{background:#b3261e;color:#fff;border-radius:14px;padding:12px 16px;margin:12px 0}
+#tiles{max-width:860px}
+.tile,.card{background:var(--card);border-radius:16px;padding:14px 16px}.tile small{color:var(--soft);display:block}.tile b{display:block;font-size:23px;margin-top:2px}.tile.bad{background:#b3261e;color:#fff}.tile.bad small{color:#fff}
+.unit{margin:14px 0}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.now{font-size:64px;font-weight:600;line-height:1.05;letter-spacing:-2px}.doing{font-weight:600;padding:7px 14px;border-radius:18px;background:var(--tint)}.doing.heating{background:#b4471a;color:#fff}.doing.cooling{background:#1f69bd;color:#fff}.unit h3{font-size:16px;margin:18px 0 4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:16px}.facts small{color:var(--soft);display:block}.facts b{font-size:20px}.line{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px solid var(--grid)}.line span:last-child{text-align:right}.line small{color:var(--soft);display:block}.warnbox{background:#fff1d6;color:#5b3c00;border-radius:12px;padding:10px 14px;margin-top:12px}.night .warnbox{background:#4a3812;color:#ffe6b0}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.dim{opacity:.55}.note{color:var(--soft);font-size:14px;margin:8px 0 0}
+.show{display:flex;align-items:center;gap:26px}.words{flex:1;min-width:0}.big{display:block;font-size:44px;line-height:1.1;letter-spacing:-1px;margin:4px 0 12px;overflow-wrap:anywhere}.words h2{color:var(--soft);font-weight:600}.doing{display:inline-block}.doing.on{background:#157a43;color:#fff}
+.bar{height:18px;border-radius:9px;background:var(--grid);margin:18px 0 4px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:#1fa35b;transition:width .6s}
+.bar.low i{background:#d6402b}.doing.warn{background:#b3261e;color:#fff}.facts b.bad{color:#a3341f}.night .facts b.bad{color:#ffb4a1}
+.machine{width:150px;flex:none}.box{fill:#d9dfe3;stroke:#8f9fa9;stroke-width:2}.edge{stroke:#8f9fa9;stroke-width:1.500;fill:none}.grip{stroke:#6d7d88;stroke-width:3;stroke-linecap:round}.screen{fill:#22384a}.foot{stroke:#6d7d88;stroke-width:5}.lit{fill:#fff6da}.shelf{stroke:#b9c6ce;stroke-width:1.500}.door{fill:#c3ccd2;stroke:#8f9fa9;stroke-width:1.500}.c1{fill:#d6402b}.c2{fill:#f0a35e}.c3{fill:#fff;stroke:#b9c6ce}.c4{fill:#7fb7a8}
+@media(max-width:640px){.show{gap:16px}.machine{width:104px}.big{font-size:32px}body{padding:12px 14px 30px}}
+</style>
+<body>
+<header><a id="back" href="./">‹ Home</a><h1 id="title">Refrigerator</h1><a class="out" data-app="lg" hidden></a></header><script src="./apps.js"></script>
+<div id="alert" role="alert" hidden></div>
+<div id="tiles"></div>
+<p class="note" id="when"></p>
+<p class="note">View only. MHome can’t change your refrigerator.</p>
+<script>
+const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
+const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
+let timer, run=0, fails=0, last=null
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function theme(){const h=new Date().getHours();document.documentElement.classList.toggle('night',h>=20||h<6)}
+if(parent!==window)el('back').onclick=e=>{e.preventDefault();try{parent.closeInternet()}catch(x){location.href='./'}}
+function warn(text){el('alert').textContent=text||'';el('alert').hidden=!text}
+const clock=ms=>{const d=new Date(ms), t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString('en-US',{weekday:'short'})+' '+t}
+const words={off:'LG ThinQ isn’t set up yet. The owner can connect it in Settings, under Connections.',connect:'LG ThinQ needs a new token. The owner can add one in Settings, under Connections.',loading:'Checking…',offline:'Your appliances are offline.',missing:'No refrigerator found.'}
+// Home opens one refrigerator by name. Without a name, every one shows.
+let wanted='', inside=[];try{wanted=decodeURIComponent(location.hash.slice(1))}catch(e){}
+const known=Number.isFinite, onoff=v=>v===true?'On':v===false?'Off':''
+function picture(open){
+ const n=document.createElementNS('http://www.w3.org/2000/svg','svg');n.setAttribute('viewBox','0 0 120 150');n.setAttribute('aria-hidden','true');n.setAttribute('class','machine')
+ n.innerHTML='<rect class="box" x="16" y="4" width="88" height="138" rx="7"/>'+(open?'<rect class="lit" x="21" y="9" width="78" height="82" rx="3"/><path class="shelf" d="M21 34h78M21 61h78"/><rect class="c2" x="27" y="22" width="11" height="12" rx="2"/><rect class="c3" x="42" y="17" width="8" height="17" rx="2"/><circle class="c1" cx="68" cy="54" r="6.500"/><rect class="c4" x="30" y="47" width="22" height="14" rx="2"/><path class="door" d="M21 9 3 17v80l18-6ZM99 9l18 8v80l-18-6Z"/>':'<path class="edge" d="M60 4v88"/><path class="grip" d="M54 32v36M66 32v36"/><rect class="screen" x="28" y="38" width="16" height="22" rx="3"/>')+'<path class="edge" d="M16 92h88"/><path class="grip" d="M38 102h44"/><path class="foot" d="M24 142v4M96 142v4"/>'
+ return n
+}
+function facts(rows){const f=make('div',undefined,'facts');for(const [t,v,bad] of rows)if(v){const d=make('div');d.append(make('small',t),make('b',v,bad?'bad':undefined));f.append(d)}return f}
+function card(title,...parts){const c=make('section',undefined,'card unit');c.append(make('h2',title),...parts);return c}
+function level(name,left){const b=make('div',undefined,'bar'+(left<=10?' low':'')), i=make('i');i.style.width=left+'%';b.setAttribute('role','img');b.setAttribute('aria-label',name+' '+left+'% left');b.append(i);return b}
+function unit(a){
+ const c=make('section',undefined,'card unit'), top=make('div',undefined,'show'), words=make('div',undefined,'words'), open=a.door==='open', out=[c]
+ top.append(picture(open),words);c.append(top);if(a.name!==wanted)words.append(make('h2',a.name))
+ if(a.failed){words.append(make('b',a.offline?'Offline':'No reading','big'));return out}
+ words.append(make('b',open?'Door open':a.door?'Doors closed':'Connected','big'))
+ if(open&&a.opened){const m=Math.round((Date.now()/1000-a.opened)/60);words.append(make('span',m<4?'Opened in the last few minutes':'Open since about '+clock(a.opened*1000),'doing'+(m>=4?' warn':'')))}
+ const main=facts([['Fridge set to',known(a.fridge)?a.fridge+'°F':''],['Freezer set to',known(a.freezer)?a.freezer+'°F':''],['Express Freeze',onoff(a.quick)],['Express mode',onoff(a.express)],['Express Fridge',onoff(a.cool)],['Power saving',onoff(a.saving)],['Sabbath mode',onoff(a.sabbath)]])
+ if(main.childElementCount)c.append(main)
+ const used=a.used?a.used[0]+' '+a.used[1].toLowerCase()+(a.used[0]===1||/s$/i.test(a.used[1])?'':'s'):''
+ if(known(a.filter)||a.water||used)out.push(card('Water filter',known(a.filter)?level('Water filter',a.filter):'',facts([['Life left',known(a.filter)?a.filter+'%':'',a.filter<=10],['Status',a.water||'',/replace/i.test(a.water||'')],['In use for',used]])))
+ if(a.air||known(a.airleft))out.push(card('Fresh air filter',known(a.airleft)?level('Fresh air filter',a.airleft):'',facts([['Life left',known(a.airleft)?a.airleft+'%':'',a.airleft<=10],['Status',a.air||'',/replace/i.test(a.air||'')]])))
+ return out
+}
+function draw(){
+ const all=(last&&last.list||[]).filter(a=>a.kind==='fridge'), one=all.filter(a=>a.name===wanted), list=one.length?one:all, out=list.flatMap(unit)
+ el('title').textContent=one.length?wanted:'Refrigerator'
+ if(list.length&&inside.length){
+ const f=facts(inside.map(s=>[s.name,s.online&&known(s.temp)?s.temp.toFixed(1)+'°F':'Offline',!s.online||!known(s.temp)])), old=inside.filter(s=>s.online&&s.seen&&Date.now()/1000-s.seen>3600)
+ out.splice(1,0,card('Temperatures now',f,make('p','From your Mocreo sensors. LG shares only the temperatures you set.'+old.map(s=>' '+s.name+' was last read at '+clock(s.seen*1000)+'.').join(''),'note')))
+ }
+ el('tiles').replaceChildren(...out)
+ el('when').textContent=!last?'':list.length?'Read at '+clock(last.seen*1000)+'. MHome checks about every 3 minutes, so a door opened briefly may not show.':words[last.state]||(last.state==='ok'?words.missing:'LG ThinQ isn’t responding. MHome will keep trying.')
+}
+async function load(){
+ clearTimeout(timer);theme()
+ const id=++run
+ if(!token){warn('You’re not logged in. Go back Home to log in.');return}
+ const ctrl=new AbortController(), limit=setTimeout(()=>ctrl.abort(),45000);let status=0,next=null
+ try{
+ const res=await fetch(api+'/laundry',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:ctrl.signal})
+ status=res.status;if(res.ok)next=await res.json()
+ }catch(e){}finally{clearTimeout(limit)}
+ if(id!==run)return
+ if(next){fails=0;last=next.lg;inside=next.inside||[];warn(last.seen&&Date.now()/1000-last.seen>1200?'LG ThinQ isn’t answering right now. Showing the last reading.':'');draw();timer=setTimeout(load,next.lg.state==='loading'?4000:60000);return}
+ if(status===401){last=null;el('tiles').replaceChildren();el('when').textContent='';warn('Your access has ended. Go back Home to log in again.');return}
+ if(last)draw()
+ if(++fails>1||!last)warn((navigator.onLine===false?'No internet connection.':'Can’t reach the dashboard service.')+(last?' Showing the last readings.':' Retrying…'))
+ timer=setTimeout(load,fails>1?20000:4000)
+}
+load()
+</script>
+</body></html>

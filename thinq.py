@@ -74,9 +74,17 @@ def fridge(row):
     doors = [str(d.get("doorState") or "").upper() for d in row.get("doorStatus") or []]
     water = row.get("waterFilterInfo") or {}
     left = [p for p in (whole(water.get("waterFilter%dRemainPercent"%n),0,100) for n in (1,2,3)) if p is not None]
+    cold, on = row.get("refrigeration") or {}, lambda place,key: (row.get(place) or {}).get(key)
+    words = lambda value: text(str(value or "").replace("_"," ").capitalize()) or None
+    used = whole(water.get("usedTime"),0,9999)
+    more = {"quick":cold.get("rapidFreeze"),"express":cold.get("expressMode"),"cool":cold.get("expressFridge"),
+            "saving":on("powerSave","powerSaveEnabled"),"sabbath":on("sabbath","sabbathMode")}
+    more = {k:v for k,v in more.items() if type(v) is bool}
+    air = {"air":words(cold.get("freshAirFilter")),"airleft":whole(cold.get("freshAirFilterRemainPercent"),0,100),
+           "water":words(water.get("waterFilterState")),"used":[used,words(water.get("unit"))] if used is not None and water.get("unit") else None}
     return {"fridge":set_to("FRIDGE"),"freezer":set_to("FREEZER"),
             "door":"open" if "OPEN" in doors else "closed" if "CLOSE" in doors or "CLOSED" in doors else None,
-            "filter":min(left) if left else None}
+            "filter":min(left) if left else None,**more,**{k:v for k,v in air.items() if v is not None}}
 
 def appliance(kind, name, state):
     """Only what the page shows. Leaves out IDs and model numbers."""
@@ -94,7 +102,7 @@ class ThinQ:
         self.clear()
 
     def clear(self):
-        self.devices, self.listed, self.last, self.pause, self.told = None, 0, None, 0, set()
+        self.devices, self.listed, self.last, self.pause, self.told, self.opened = None, 0, None, 0, set(), {}
 
     def get(self, saved, path):
         answer = requests.get(API+path,timeout=12,allow_redirects=False,headers={
@@ -151,7 +159,11 @@ class ThinQ:
                 for ident,kind,name in self.devices:
                     try:
                         state = self.get(saved,"devices/"+ident+"/state")
-                        found += appliance(kind,name,state)
+                        for one in appliance(kind,name,state):
+                            # LG doesn't say when a door opened, so remember when MHome first saw it open.
+                            if one.get("door")=="open": one["opened"] = self.opened.setdefault(ident,int(time.time()))
+                            elif kind=="fridge": self.opened.pop(ident,None)
+                            found.append(one)
                         if ident not in self.told: self.told.add(ident); print("LG",kind,"shares",shares(kind,state),flush=True)
                     except Problem as problem:
                         if problem.code in ENDED or problem.code==LIMIT: raise

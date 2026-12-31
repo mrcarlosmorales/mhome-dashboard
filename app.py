@@ -218,7 +218,7 @@ def permitted(key,token,ua):
     return True
 
 # Keep this the same as the version in settings.html, so About can tell when Render needs a deploy.
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 
 def owner_login(key,token):
     """Whether this login belongs to an owner. Paired displays have no person, so they never do."""
@@ -470,7 +470,11 @@ def handle(env,start):
     if path=="/water": return reply("200 OK",water_page())
     if path=="/fans": return reply("200 OK",{"fans":fans_data()})
     if path=="/climate": return reply("200 OK",{"climate":climate_live.get(12) if set_up("ecobee") else {"state":"off"}})
-    if path=="/laundry": return reply("200 OK",{"lg":lg_live.get(12) if set_up("lg") else {"state":"off"}})
+    if path=="/laundry":
+        # The refrigerator page also shows the owner's own sensors in a fridge or freezer, found by their names.
+        inside=[s for s in (mocreo_live.get(1) if mocreo_ready() else {}).get("list") or [] if re.search("fridge|freezer|refrigerator",str(s.get("name")),re.I)]
+        return reply("200 OK",{"lg":lg_live.get(12) if set_up("lg") else {"state":"off"},
+                               "inside":[{k:s.get(k) for k in ("name","temp","online","seen")} for s in inside]})
     if path=="/tesla": return reply("200 OK",{"tesla":tesla_live.get(12) if set_up("tesla") else {"state":"off"}})
     if path=="/temps": return reply("200 OK",temps_page(env.get("QUERY_STRING","")))
     if path=="/internet":

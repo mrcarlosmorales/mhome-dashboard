@@ -497,9 +497,9 @@ function drawLg(r){
  if(old&&!a.note){note=[note,'Last read '+readAt(r.seen)].filter(Boolean).join(' · ');warn=true}
  tile.querySelector('b').textContent=big
  const span=tile.querySelector('span');span.textContent=note;span.classList.toggle('warn',warn)
- if(a.kind==='washer'||a.kind==='dryer'){
- const link=document.createElement('a');link.href='./laundry.html#'+encodeURIComponent(a.name);link.setAttribute('aria-label','Open '+a.name+' details')
- link.onclick=e=>{e.preventDefault();openMarked('laundry',a.name)};tile.classList.add('linked');tile.append(link)
+ if(a.kind){
+ const page=a.kind==='fridge'?'fridge':'laundry', link=document.createElement('a');link.href='./'+page+'.html#'+encodeURIComponent(a.name);link.setAttribute('aria-label','Open '+a.name+' details')
+ link.onclick=e=>{e.preventDefault();openMarked(page,a.name)};tile.classList.add('linked');tile.append(link)
  }
  box.append(tile)
  }
@@ -583,12 +583,12 @@ function speed(bps){
  const m=bps/1e6
  return (m>=100?Math.round(m):m>=10?m.toFixed(1):m.toFixed(2))+' Mbps'
 }
-const pages={energy:'Energy',water:'Water heater',climate:'ecobee',tesla:'Tesla',laundry:'Laundry',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light',temps:'Temperatures'}
+const pages={energy:'Energy',water:'Water heater',climate:'ecobee',tesla:'Tesla',laundry:'Laundry',fridge:'Refrigerator',fans:'Fans',internet:'Internet',settings:'Settings',govee:'Light',temps:'Temperatures'}
 // The app draws its own bar at the bottom. It needs to know what is open.
 const appBar=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.page
 let openNow='home'
 function tellApp(){
- if(appBar)appBar.postMessage({page:openNow==='laundry'?'appliances':openNow,shown:!document.body.classList.contains('guest'),attention:el('net').classList.contains('attn'),night:document.body.classList.contains('night')})
+ if(appBar)appBar.postMessage({page:openNow==='laundry'||openNow==='fridge'?'appliances':openNow,shown:!document.body.classList.contains('guest'),attention:el('net').classList.contains('attn'),night:document.body.classList.contains('night')})
 }
 document.body.classList.toggle('app',!!appBar)
 function openPage(page,mark=''){
