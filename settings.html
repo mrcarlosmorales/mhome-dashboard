@@ -45,6 +45,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 <div id="about" hidden><div class="hero"><img src="./icon-192.png" alt="" width="84" height="84"><h2>MHome</h2><p class="note">Your home, at a glance</p></div><div class="list facts" id="facts"></div></div>
 </main>
 <script src="./auth.js"></script>
+<script src="./apps.js"></script>
 <script>
 const el=id=>document.getElementById(id), api='https://mhome-dashboard-mrcarlosmorales.onrender.com'
 const token=sessionStorage.getItem('mhome-reader')||localStorage.getItem('mhome-reader')||''
@@ -330,6 +331,8 @@ function draw(){
  if(data.owner&&s.since)facts.push([k.keys&&keyed[id]?'Saved':'Connected',day(s.since)])
  for(const [a,b] of facts)dl.append(make('dt',a),make('dd',b))
  box.append(dl,make('p',k.safe,'safe'))
+ const out=make('a',undefined,'go plain confirm')
+ if(appLink(out,id)){box.append(out);if(out.host==='apps.apple.com')box.append(make('p','Opens the App Store page. Tap Open there.','note'))}
  if(id==='lights'&&data.owner&&s.state!=='off'){if(s.ends)planBox(box,s);lightPicker(box)}
  if(id==='fans')fansSetup(box)
  if(id==='govee'&&data.owner&&s.lights&&s.lights.length)roofPicker(box,s)

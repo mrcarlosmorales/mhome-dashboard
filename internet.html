@@ -26,7 +26,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 @media(max-width:900px){#tiles{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){body{padding:12px 14px 30px}#tiles{grid-template-columns:1fr 1fr}.row,#gear .row{grid-template-columns:44px minmax(0,1fr) auto}.head,.row .via,.row .link,.row .model{display:none!important}.who small{display:block}}
 </style>
 <body>
-<header><a id="back" href="./">‹ Home</a><h1>Internet</h1><a href="https://unifi.ui.com/" target="_blank" rel="noreferrer">Open UniFi</a></header>
+<header><a id="back" href="./">‹ Home</a><h1>Internet</h1><a class="out" data-app="unifi" hidden></a></header><script src="./apps.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <div id="ranges" role="group" aria-label="Time range"></div>

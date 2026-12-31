@@ -24,7 +24,7 @@ a{color:var(--accent);font-weight:600}#back{font-size:18px;padding:10px 0;text-d
 
 </style>
 <body>
-<header><a id="back" href="./">‹ Home</a><h1>Energy</h1><a href="https://home.sense.com/" target="_blank" rel="noreferrer">Open Sense</a></header>
+<header><a id="back" href="./">‹ Home</a><h1>Energy</h1><a class="out" data-app="sense" hidden></a></header><script src="./apps.js"></script>
 <div id="alert" role="alert" hidden></div>
 <div id="tiles"></div>
 <div class="card" id="billbox" hidden><div class="top"><h2>Current bill</h2><span class="note" id="billdates" style="margin:0"></span></div><div class="bill" id="bill"></div></div>
